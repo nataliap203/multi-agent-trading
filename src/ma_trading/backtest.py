@@ -10,7 +10,7 @@ import hashlib
 import json
 import math
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -224,12 +224,17 @@ def run_backtest(
     pairs: list[tuple[date, date]] | None = None,
     prices_dir: Path = PRICES_DIR,
     news_dir: Path = NEWS_DIR,
+    tickers: Sequence[str] = tuple(COMPANIES),
 ) -> BacktestResult:
-    """Run all weeks and companies, saving every new decision to `path`."""
+    """Run all weeks and companies, saving every new decision to `path`.
+
+    Every company starts with the same share of the capital, also when only
+    some of them are run.
+    """
     if pairs is None:
         pairs = decision_pairs(load_sessions(prices_dir))
-    prices = {ticker: load_prices(ticker, prices_dir) for ticker in COMPANIES}
-    portfolios = {ticker: Portfolio(cash=INITIAL_CAPITAL / len(COMPANIES)) for ticker in COMPANIES}
+    prices = {ticker: load_prices(ticker, prices_dir) for ticker in tickers}
+    portfolios = {ticker: Portfolio(cash=INITIAL_CAPITAL / len(COMPANIES)) for ticker in tickers}
     records = load_records(path)
     weekly_values: list[WeeklyValue] = []
 

@@ -57,3 +57,6 @@ MODEL: str = "claude-haiku-5-5"
 EFFORT: Literal["low", "medium", "high"] = "low"
 # Thinking is on by default and counts towards this limit, hence the headroom.
 MAX_TOKENS: int = 4000
+# USD per million tokens of Haiku 5.5, for prompts up to 100 000 tokens.
+INPUT_PRICE_PER_MTOK: float = 0.10
+OUTPUT_PRICE_PER_MTOK: float = 0.50

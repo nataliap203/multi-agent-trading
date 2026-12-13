@@ -1,4 +1,4 @@
-.PHONY: install fmt lint typecheck test check run prices news inputs buy-and-hold clean
+.PHONY: install fmt lint typecheck test check run prices news inputs buy-and-hold trial clean
 
 install:
 	uv sync
@@ -35,6 +35,12 @@ inputs:
 
 buy-and-hold:
 	@uv run python -m ma_trading.baselines
+
+# Calls the real model and costs money; it asks before the first call.
+# A changed prompt needs a new number: make trial RUN=2
+RUN ?= 1
+trial:
+	@uv run python -m ma_trading.run single_agent --run $(RUN) --tickers AAPL --start 2026-06-08 --end 2026-06-29
 
 clean:
 	find . -type d \( -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache -o -name .mypy_cache \) -not -path "./.venv/*" -prune -exec rm -rf {} +
