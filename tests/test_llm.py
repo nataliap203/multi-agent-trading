@@ -79,10 +79,11 @@ def test_returns_decision_tokens_time_and_setup(llm: ChatAnthropic, client: Magi
     assert answer.decision.action is Action.BUY
     assert (answer.input_tokens, answer.output_tokens) == (1500, 300)
     assert answer.seconds >= 0
-    assert (answer.model, answer.effort) == (MODEL, EFFORT)
-    assert len(answer.prompt_version) == 12
+    assert (answer.settings.model, answer.settings.effort) == (MODEL, EFFORT)
+    assert len(answer.settings.prompt_version) == 12
     answer_with(client, reply(VALID))
-    assert ask_decision(llm, "OTHER SYSTEM", "USER").prompt_version != answer.prompt_version
+    other = ask_decision(llm, "OTHER SYSTEM", "USER")
+    assert other.settings.prompt_version != answer.settings.prompt_version
 
 
 def test_asks_once_more_and_counts_both_attempts(llm: ChatAnthropic, client: MagicMock) -> None:

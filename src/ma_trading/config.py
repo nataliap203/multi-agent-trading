@@ -7,9 +7,6 @@ from zoneinfo import ZoneInfo
 PRICES_DIR: Path = Path(__file__).resolve().parents[2] / "data" / "raw" / "prices"
 NEWS_DIR: Path = PRICES_DIR.parent / "news"
 
-APP_NAME: str = "ma_trading"
-DEFAULT_NAME: str = "world"
-
 # Ticker -> names to look for in a news headline or summary, in any letter case.
 COMPANIES: dict[str, tuple[str, ...]] = {
     "AAPL": ("Apple",),

@@ -1,14 +1,16 @@
 import json
-from datetime import date
+from dataclasses import replace
+from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import ANY
 
 import pandas as pd
 import pytest
 
-from ma_trading.backtest import Action, Decision, Portfolio, results_path, run_backtest
-from ma_trading.config import COMPANIES
-from ma_trading.schemas import ModelAnswer
+from ma_trading.backtest import Action, Decision, Portfolio, run_backtest
+from ma_trading.config import COMPANIES, MARKET_TIMEZONE
+from ma_trading.records import results_path
+from ma_trading.schemas import ModelAnswer, ModelSettings
 
 DAY = date(2026, 7, 6)
 PAIRS = [(date(2026, 6, 29), DAY), (DAY, date(2026, 7, 13))]
@@ -122,9 +124,7 @@ def test_saves_what_the_model_call_cost(data: Path) -> None:
             input_tokens=1500,
             output_tokens=300,
             seconds=2.5,
-            model="fake-model",
-            effort="low",
-            prompt_version="abc123",
+            settings=ModelSettings(model="fake-model", effort="low", prompt_version="abc123"),
         )
 
     result = run(decide, data, path)
@@ -225,6 +225,66 @@ def test_damaged_line_in_the_middle_is_an_error(data: Path) -> None:
     with pytest.raises(ValueError, match="line 4 is damaged"):
         run(buy_then_sell, data, path)
     assert path.read_bytes() == damaged
+
+
+SETTINGS = ModelSettings(model="fake-model", effort="low", prompt_version="abc123")
+
+
+def model_answer(inputs, state: str) -> ModelAnswer:
+    return ModelAnswer(
+        decision=buy_then_sell(inputs, state),
+        input_tokens=1500,
+        output_tokens=300,
+        seconds=2.5,
+        settings=SETTINGS,
+    )
+
+
+def never_answer(inputs, state: str) -> ModelAnswer:
+    raise AssertionError("no model call expected")
+
+
+def run_model(decide, data: Path, path: Path, settings: ModelSettings = SETTINGS, pairs=PAIRS):
+    return run_backtest(decide, path, pairs, prices_dir=data, news_dir=data, settings=settings)
+
+
+def test_unchanged_model_run_is_replayed(data: Path) -> None:
+    path = data / "out.jsonl"
+    first = run_model(model_answer, data, path)
+
+    assert run_model(never_answer, data, path) == first
+
+
+@pytest.mark.parametrize("name", ["model", "effort", "prompt_version"])
+def test_changed_model_settings_stop_the_resume(data: Path, name: str) -> None:
+    path = data / "out.jsonl"
+    run_model(model_answer, data, path, pairs=PAIRS[:1])
+    saved = path.read_bytes()
+
+    with pytest.raises(ValueError, match=name):
+        run_model(never_answer, data, path, replace(SETTINGS, **{name: "other"}))
+    assert path.read_bytes() == saved
+
+
+def test_changed_settings_are_noticed_for_weeks_that_are_not_replayed(data: Path) -> None:
+    path = data / "out.jsonl"
+    run_model(model_answer, data, path, pairs=PAIRS[:1])
+
+    with pytest.raises(ValueError, match="prompt_version"):
+        run_model(never_answer, data, path, replace(SETTINGS, prompt_version="other"), pairs=PAIRS[1:])
+
+
+def test_changed_news_stop_the_resume(data: Path) -> None:
+    path = data / "out.jsonl"
+    run_model(model_answer, data, path, pairs=PAIRS[:1])
+    saved = path.read_bytes()
+    published = datetime(2026, 7, 2, 12, tzinfo=MARKET_TIMEZONE)
+    news = {"id": 1, "datetime": int(published.timestamp()), "headline": "Apple news", "summary": "", "source": "x"}
+    (data / "AAPL.json").write_text(json.dumps([news]))
+
+    with pytest.raises(ValueError, match="AAPL 2026-07-06 has a different input_hash"):
+        run_model(never_answer, data, path)
+    assert path.read_bytes() == saved
 
 
 def test_rejects_saved_decisions_that_do_not_fit_the_data(data: Path) -> None:

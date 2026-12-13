@@ -16,7 +16,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from langchain_core.runnables import RunnableLambda
 
-from ma_trading.backtest import DecisionFunction, load_records, results_path, run_backtest
+from ma_trading.backtest import DecisionFunction, run_backtest
 from ma_trading.baselines import buy_and_hold, single_agent
 from ma_trading.config import (
     COMPANIES,
@@ -30,8 +30,9 @@ from ma_trading.config import (
 )
 from ma_trading.data.decision_days import decision_pairs, load_sessions
 from ma_trading.data.inputs import WeeklyInputs
-from ma_trading.llm import create_llm
-from ma_trading.prompts import user_message
+from ma_trading.llm import create_llm, model_settings
+from ma_trading.prompts import system_prompt, user_message
+from ma_trading.records import load_records, results_path
 
 # Variants that call the language model, and therefore cost money.
 MODEL_VARIANTS = ("single_agent",)
@@ -111,6 +112,7 @@ def main(
     print(f"{args.variant}, run {args.run}: {len(keys)} decisions, {len(keys) - len(new)} already saved in {path}")
 
     calls_model = args.variant in MODEL_VARIANTS
+    settings = None
     if calls_model:
         print(f"Model calls to make: {len(new)} (an invalid answer is asked for once more)")
         if new:
@@ -121,11 +123,14 @@ def main(
             if input("This costs real money. Continue? [y/N] ").strip().lower() != "y":
                 raise SystemExit("Stopped, nothing was sent to the model")
         inputs_dir = path.with_suffix("")
-        decide = saved_and_traced(single_agent(create_llm()), args.variant, args.run, inputs_dir)
+        llm = create_llm()
+        # A model variant is named after the role whose prompt it uses.
+        settings = model_settings(llm, system_prompt(args.variant))
+        decide = saved_and_traced(single_agent(llm), args.variant, args.run, inputs_dir)
     else:
         decide = buy_and_hold
 
-    run_backtest(decide, path, pairs, prices_dir=prices_dir, news_dir=news_dir, tickers=tickers)
+    run_backtest(decide, path, pairs, prices_dir=prices_dir, news_dir=news_dir, tickers=tickers, settings=settings)
 
     records = load_records(path)
     rows = [records[key] for key in keys]
@@ -141,7 +146,7 @@ def main(
         versions = sorted({row["prompt_version"] for row in rows})
         print(f"Prompt version: {', '.join(versions)}")
         if len(keys) != len(new):
-            print("Saved decisions were not asked again. To try a changed prompt, use another --run number.")
+            print("Saved decisions were not asked again.")
 
 
 if __name__ == "__main__":

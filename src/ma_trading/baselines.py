@@ -7,12 +7,13 @@ from pathlib import Path
 
 from langchain_anthropic import ChatAnthropic
 
-from ma_trading.backtest import Action, Decision, DecisionFunction, results_path, run_backtest
+from ma_trading.backtest import Action, Decision, DecisionFunction, run_backtest
 from ma_trading.config import RESULTS_DIR
 from ma_trading.data.inputs import WeeklyInputs
 from ma_trading.llm import ask_decision
 from ma_trading.metrics import compute_metrics, value_series
 from ma_trading.prompts import system_prompt, user_message
+from ma_trading.records import results_path
 from ma_trading.schemas import ModelAnswer
 
 
