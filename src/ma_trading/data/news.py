@@ -49,10 +49,10 @@ def fetch_day(
             failure = f"HTTP {response.status_code}"
 
         if attempt < MAX_ATTEMPTS:
-            print(f"{ticker} {day}: {failure}, ponawiam za {RETRY_PAUSE * attempt:.0f} s")
+            print(f"{ticker} {day}: {failure}, retrying in {RETRY_PAUSE * attempt:.0f} s")
             sleep(RETRY_PAUSE * attempt)
 
-    raise RuntimeError(f"{ticker} {day}: {failure} po {MAX_ATTEMPTS} próbach")
+    raise RuntimeError(f"{ticker} {day}: {failure} after {MAX_ATTEMPTS} attempts")
 
 
 def fetch_news(
@@ -68,7 +68,7 @@ def fetch_news(
     while day <= end:
         items = fetch_day(session, ticker, day, sleep)
         if len(items) >= TRUNCATION_LIMIT:
-            print(f"UWAGA {ticker} {day}: {len(items)} pozycji, odpowiedź mogła zostać obcięta")
+            print(f"WARNING {ticker} {day}: {len(items)} items, the response may have been truncated")
         news_by_id.update((item["id"], item) for item in items)
         sleep(REQUEST_PAUSE)
         day += timedelta(days=1)
@@ -94,22 +94,22 @@ def download(
     for ticker in COMPANIES:
         path = directory / f"{ticker}.json"
         if path.exists():
-            print(f"{ticker}: plik {path} już istnieje, pomijam")
+            print(f"{ticker}: {path} already exists, skipping")
             continue
 
-        print(f"{ticker}: pobieram {start} - {end}")
+        print(f"{ticker}: downloading {start} - {end}")
         news = fetch_news(session, ticker, start, end, sleep)
         if not news:
-            raise RuntimeError(f"{ticker}: Finnhub nie zwrócił żadnych wiadomości")
+            raise RuntimeError(f"{ticker}: Finnhub returned no news")
         save_news(news, path)
-        print(f"{ticker}: {len(news)} wiadomości -> {path}")
+        print(f"{ticker}: {len(news)} news -> {path}")
 
 
 def main() -> None:
     load_dotenv()
     api_key = os.getenv("FINNHUB_API_KEY")
     if not api_key:
-        raise SystemExit("Brak FINNHUB_API_KEY w środowisku lub w pliku .env")
+        raise SystemExit("FINNHUB_API_KEY is missing from the environment and the .env file")
 
     with requests.Session() as session:
         # A header keeps the key out of URLs, which appear in error messages.

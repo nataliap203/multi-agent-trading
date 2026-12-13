@@ -24,14 +24,14 @@ def fetch_prices(ticker: str, start: date, end: date) -> pd.DataFrame:
         auto_adjust=True,
     )
     if history.empty:
-        raise RuntimeError(f"{ticker}: yfinance nie zwrócił żadnych notowań")
+        raise RuntimeError(f"{ticker}: yfinance returned no prices")
 
     prices = history[COLUMNS].copy()
     # The index is in the exchange time zone; the file only needs the session date.
     prices.index = pd.Index(prices.index.date, name="Date")
 
     if prices.isna().any().any():
-        raise RuntimeError(f"{ticker}: w notowaniach są braki danych")
+        raise RuntimeError(f"{ticker}: the prices have missing values")
     return prices
 
 
@@ -46,7 +46,7 @@ def main() -> None:
     for ticker in COMPANIES:
         prices = fetch_prices(ticker, PRICES_START, PRICES_END)
         path = save_prices(prices, ticker, PRICES_DIR)
-        print(f"{ticker}: {len(prices)} sesji, {prices.index[0]} - {prices.index[-1]} -> {path}")
+        print(f"{ticker}: {len(prices)} sessions,{prices.index[0]} - {prices.index[-1]} -> {path}")
 
 
 if __name__ == "__main__":

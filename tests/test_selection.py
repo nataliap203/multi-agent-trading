@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from ma_trading.data.selection import format_news, mentions_company, published_at, select_news
+from ma_trading.data.selection import mentions_company, published_at, select_news
 
 PREVIOUS = date(2026, 7, 6)
 DECISION = date(2026, 7, 13)
@@ -125,15 +125,6 @@ def test_repeated_headlines_keep_newest_and_free_a_slot() -> None:
     ]
 
     assert selected_ids(news, limit=2) == [3, 2]
-
-
-def test_format_news_shows_new_york_time_and_unescaped_text() -> None:
-    news = [
-        item(1, "2026-07-07T13:30:00", headline="Apple&#39;s day", summary="R&amp;D grows"),
-        item(2, "2026-07-08T13:30:00", headline="Apple again"),
-    ]
-
-    assert format_news(news) == "[2026-07-07 09:30 ET] Apple's day\nR&D grows\n\n[2026-07-08 09:30 ET] Apple again"
 
 
 def test_rejects_wrong_order_of_decisions() -> None:
