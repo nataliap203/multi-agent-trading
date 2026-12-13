@@ -67,7 +67,7 @@ def run(decide, data: Path, path: Path):
 
 
 def buy_then_sell(inputs, state: str) -> Decision:
-    return Decision(Action.BUY if inputs.decision_date == DAY else Action.SELL, "test")
+    return Decision(action=Action.BUY if inputs.decision_date == DAY else Action.SELL, justification="test")
 
 
 def read(path: Path) -> list[dict]:
@@ -108,7 +108,7 @@ def test_decision_function_sees_only_the_state_before_the_open(data: Path) -> No
 
     def decide(inputs, state: str) -> Decision:
         seen.append((inputs.ticker, inputs.decision_date, state))
-        return Decision(Action.BUY, "test")
+        return Decision(action=Action.BUY, justification="test")
 
     run(decide, data, data / "out.jsonl")
 

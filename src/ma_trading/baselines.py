@@ -17,7 +17,7 @@ def buy_and_hold(inputs: WeeklyInputs, portfolio_state: str) -> Decision:
     The shares are not sold at the end; they are valued at the last close, as in
     every other variant.
     """
-    return Decision(Action.BUY, "buy and hold")
+    return Decision(action=Action.BUY, justification="buy and hold")
 
 
 def main(results_dir: Path = RESULTS_DIR) -> None:

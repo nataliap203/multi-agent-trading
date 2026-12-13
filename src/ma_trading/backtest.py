@@ -12,7 +12,6 @@ import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
-from enum import StrEnum
 from pathlib import Path
 
 import pandas as pd
@@ -28,19 +27,7 @@ from ma_trading.config import (
 )
 from ma_trading.data.decision_days import decision_pairs, load_sessions
 from ma_trading.data.inputs import WeeklyInputs, build_inputs, load_prices
-
-
-class Action(StrEnum):
-    BUY = "BUY"
-    HOLD = "HOLD"
-    SELL = "SELL"
-
-
-@dataclass(frozen=True)
-class Decision:
-    action: Action
-    justification: str
-
+from ma_trading.schemas import Action, Decision
 
 # Receives the weekly inputs and the description of the portfolio state.
 DecisionFunction = Callable[[WeeklyInputs, str], Decision]
