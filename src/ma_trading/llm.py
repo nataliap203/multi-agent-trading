@@ -7,7 +7,7 @@ from typing import Any, cast
 from langchain_anthropic import ChatAnthropic
 
 from ma_trading.config import EFFORT, MAX_TOKENS, MODEL
-from ma_trading.schemas import Decision, ModelAnswer
+from ma_trading.schemas import Decision, ModelAnswer, ModelSettings
 
 MAX_ATTEMPTS = 2  # an invalid answer is asked for once more
 
@@ -19,6 +19,16 @@ class InvalidAnswerError(RuntimeError):
 def create_llm() -> ChatAnthropic:
     """Create the model client. It reads ANTHROPIC_API_KEY from the environment."""
     return ChatAnthropic(model=MODEL, effort=EFFORT, max_tokens=MAX_TOKENS)
+
+
+def model_settings(llm: ChatAnthropic, system: str) -> ModelSettings:
+    """Describe the calls made with this client and system prompt, as saved with every decision."""
+    return ModelSettings(
+        model=llm.model,
+        effort=str(llm.reasoning_effort),
+        # Derived from the text, so that no change of a prompt goes unnoticed.
+        prompt_version=hashlib.sha256(system.encode("utf-8")).hexdigest()[:12],
+    )
 
 
 def ask_decision(llm: ChatAnthropic, system: str, user: str) -> ModelAnswer:
@@ -45,10 +55,7 @@ def ask_decision(llm: ChatAnthropic, system: str, user: str) -> ModelAnswer:
                 input_tokens=input_tokens,
                 output_tokens=output_tokens,
                 seconds=time.perf_counter() - start,
-                model=llm.model,
-                effort=str(llm.reasoning_effort),
-                # Derived from the text, so that no change of a prompt goes unnoticed.
-                prompt_version=hashlib.sha256(system.encode("utf-8")).hexdigest()[:12],
+                settings=model_settings(llm, system),
             )
 
     stop_reason = response["raw"].response_metadata.get("stop_reason")

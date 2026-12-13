@@ -20,9 +20,6 @@ test:
 
 check: lint typecheck test
 
-run:
-	uv run ma_trading
-
 prices:
 	uv run python -m ma_trading.data.prices
 

@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ma_trading import run
+from ma_trading import prompts, run
 from ma_trading.llm import create_llm
 from tests.test_agent_without_api import FakeModel
 from tests.test_backtest import read
@@ -65,6 +65,15 @@ def test_second_start_replays_without_asking(data: Path, model: FakeModel, monke
 
     start(data, "single_agent", *JUNE)
 
+    assert len(model.requests) == 3
+
+
+def test_changed_prompt_stops_before_a_new_call(data: Path, model: FakeModel, monkeypatch) -> None:
+    start(data, "single_agent", *JUNE)
+    monkeypatch.setattr(prompts, "load_prompt", lambda name: "a changed prompt")
+
+    with pytest.raises(ValueError, match="prompt_version"):
+        start(data, "single_agent", *JUNE)
     assert len(model.requests) == 3
 
 

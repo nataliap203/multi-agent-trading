@@ -23,6 +23,15 @@ class Decision(BaseModel):
 
 
 @dataclass(frozen=True)
+class ModelSettings:
+    """What, besides its input, determines the answers of a variant that calls a model."""
+
+    model: str
+    effort: str
+    prompt_version: str  # fingerprint of the system prompt
+
+
+@dataclass(frozen=True)
 class ModelAnswer:
     """A decision made by a language model, with what is needed to report and reproduce it."""
 
@@ -30,6 +39,4 @@ class ModelAnswer:
     input_tokens: int  # summed over all attempts
     output_tokens: int  # summed over all attempts, thinking included
     seconds: float  # wall-clock time of all attempts
-    model: str
-    effort: str
-    prompt_version: str  # fingerprint of the system prompt
+    settings: ModelSettings
