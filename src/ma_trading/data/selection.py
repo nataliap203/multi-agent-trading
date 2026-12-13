@@ -92,14 +92,3 @@ def select_news(
     rounds = zip_longest(*newest_days)
     selected = [item for one_round in rounds for item in one_round if item is not None][:limit]
     return sorted(selected, key=publication_order)
-
-
-def format_news(news: list[dict]) -> str:
-    """Render news as text for an agent, each with its New York publication time."""
-    entries = []
-    for item in news:
-        entry = f"[{published_at(item):%Y-%m-%d %H:%M} ET] {html.unescape(item.get('headline', ''))}"
-        if summary := html.unescape(item.get("summary", "")).strip():
-            entry += f"\n{summary}"
-        entries.append(entry)
-    return "\n\n".join(entries)

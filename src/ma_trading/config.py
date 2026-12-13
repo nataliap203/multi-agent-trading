@@ -42,3 +42,5 @@ TEST_END: date = date(2026, 12, 11)
 MARKET_TIMEZONE: ZoneInfo = ZoneInfo("America/New_York")
 DECISION_TIME: time = time(9, 0)
 MAX_NEWS_PER_DECISION: int = 10
+# Longer summaries are cut, to limit the tokens sent to the model.
+MAX_SUMMARY_CHARS: int = 500
