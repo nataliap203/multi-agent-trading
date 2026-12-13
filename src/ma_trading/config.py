@@ -1,5 +1,6 @@
 from datetime import date, time
 from pathlib import Path
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 # Resolved from the repository root; data/ is ignored by git.
@@ -49,3 +50,10 @@ MAX_SUMMARY_CHARS: int = 500
 RESULTS_DIR: Path = Path(__file__).resolve().parents[2] / "results"
 INITIAL_CAPITAL: float = 100_000.0  # USD
 TRANSACTION_COST: float = 0.001  # fraction of the transaction value
+
+# Language model. Temperature, top_p and top_k are not set: Haiku 5.5 does not accept them.
+MODEL: str = "claude-haiku-5-5"
+# Our choice; Haiku 5.5 would use "medium" by default.
+EFFORT: Literal["low", "medium", "high"] = "low"
+# Thinking is on by default and counts towards this limit, hence the headroom.
+MAX_TOKENS: int = 4000

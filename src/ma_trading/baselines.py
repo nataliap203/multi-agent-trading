@@ -1,14 +1,19 @@
-"""Reference strategies that need no language model.
+"""Reference strategies: buy and hold and a single agent.
 
-Usage: uv run python -m ma_trading.baselines
+Usage (buy and hold only, it calls no model): uv run python -m ma_trading.baselines
 """
 
 from pathlib import Path
 
-from ma_trading.backtest import Action, Decision, results_path, run_backtest
+from langchain_anthropic import ChatAnthropic
+
+from ma_trading.backtest import Action, Decision, DecisionFunction, results_path, run_backtest
 from ma_trading.config import RESULTS_DIR
 from ma_trading.data.inputs import WeeklyInputs
+from ma_trading.llm import ask_decision
 from ma_trading.metrics import compute_metrics, value_series
+from ma_trading.prompts import system_prompt, user_message
+from ma_trading.schemas import ModelAnswer
 
 
 def buy_and_hold(inputs: WeeklyInputs, portfolio_state: str) -> Decision:
@@ -18,6 +23,16 @@ def buy_and_hold(inputs: WeeklyInputs, portfolio_state: str) -> Decision:
     every other variant.
     """
     return Decision(action=Action.BUY, justification="buy and hold")
+
+
+def single_agent(llm: ChatAnthropic) -> DecisionFunction:
+    """Return a decision function that makes one model call per decision."""
+    system = system_prompt("single_agent")
+
+    def decide(inputs: WeeklyInputs, portfolio_state: str) -> ModelAnswer:
+        return ask_decision(llm, system, user_message(inputs, portfolio_state))
+
+    return decide
 
 
 def main(results_dir: Path = RESULTS_DIR) -> None:

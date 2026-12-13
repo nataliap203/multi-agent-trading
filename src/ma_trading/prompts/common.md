@@ -8,6 +8,8 @@ Once a week you take part in an investment decision for one company. The decisio
 - SELL: sell all held shares of the company. If no shares are held, SELL changes nothing.
 - HOLD: leave the portfolio as it is.
 
+Every purchase and every sale costs 0.1% of the transaction value.
+
 # Data rules
 
 - Use only the data given in the user message. Do not rely on your own knowledge of prices, news or events concerning the company or the market.
