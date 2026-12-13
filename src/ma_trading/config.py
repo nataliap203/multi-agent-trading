@@ -3,6 +3,7 @@ from pathlib import Path
 
 # Resolved from the repository root; data/ is ignored by git.
 PRICES_DIR: Path = Path(__file__).resolve().parents[2] / "data" / "raw" / "prices"
+NEWS_DIR: Path = PRICES_DIR.parent / "news"
 
 APP_NAME: str = "ma_trading"
 DEFAULT_NAME: str = "world"
