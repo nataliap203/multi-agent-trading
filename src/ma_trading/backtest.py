@@ -8,6 +8,7 @@ saved decisions and asks only for the missing ones.
 
 import json
 import math
+import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
@@ -140,20 +141,35 @@ def results_path(variant: str, run: int, directory: Path = RESULTS_DIR) -> Path:
 def load_records(path: Path) -> dict[tuple[str, str], dict]:
     """Read saved decisions, keyed by (date, ticker).
 
-    A last line without a newline was interrupted while being written. It is
-    removed from the file, so that decision is made again.
+    Only the last line may be damaged, by an interruption while it was being
+    written. It is cut off the file, so that decision is made again. A damaged
+    line anywhere else is an error.
     """
     if not path.exists():
         return {}
 
     content = path.read_bytes()
-    complete = content[: content.rfind(b"\n") + 1]
-    if complete != content:
-        path.write_bytes(complete)
+    lines = content.splitlines(keepends=True)
+    if lines:
+        last = lines[-1]
+        try:
+            json.loads(last)
+        except ValueError:
+            # Truncating in place cannot lose the lines before the damaged one.
+            os.truncate(path, len(content) - len(last))
+            lines.pop()
+        else:
+            if not last.endswith(b"\n"):
+                # Only the newline is missing; add it, so the next record does not stick to this one.
+                with path.open("ab") as file:
+                    file.write(b"\n")
 
     records: dict[tuple[str, str], dict] = {}
-    for line in complete.decode("utf-8").split("\n")[:-1]:
-        record = json.loads(line)
+    for number, line in enumerate(lines, start=1):
+        try:
+            record = json.loads(line)
+        except ValueError as error:
+            raise ValueError(f"{path}: line {number} is damaged") from error
         key = record["date"], record["ticker"]
         if key in records:
             raise ValueError(f"{path}: two decisions for {key}")

@@ -1,5 +1,5 @@
 import json
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -55,28 +55,6 @@ def test_describe_values_the_position_at_the_last_close() -> None:
     assert "(110.00 USD): +99.00 USD (+9.89%)" in text
     assert "2026-07-06 BUY 10.0000 shares at 100.00 USD, cost 1.00 USD" in text
     assert portfolio.value(110.0) == pytest.approx(1100)
-
-
-@pytest.fixture
-def data(tmp_path: Path) -> Path:
-    """Weekday prices for all companies; open = day number, close = open + 0.5."""
-    days = [date(2026, 3, 2) + timedelta(days=n) for n in range(140)]
-    days = [day for day in days if day.weekday() < 5]
-    opens = [100.0 + n for n in range(len(days))]
-    prices = pd.DataFrame(
-        {
-            "Date": days,
-            "Open": opens,
-            "High": [o + 1 for o in opens],
-            "Low": [o - 1 for o in opens],
-            "Close": [o + 0.5 for o in opens],
-            "Volume": 100,
-        }
-    )
-    for ticker in COMPANIES:
-        prices.to_csv(tmp_path / f"{ticker}.csv", index=False)
-        (tmp_path / f"{ticker}.json").write_text("[]")
-    return tmp_path
 
 
 def open_of(data: Path, day: date, column: str = "Open") -> float:
@@ -171,6 +149,48 @@ def test_finished_run_is_replayed_without_new_decisions(data: Path) -> None:
         raise AssertionError("no new decision expected")
 
     assert run(never, data, path) == first
+
+
+@pytest.mark.parametrize("tail", ['{"date": "2026-07-', '{"date": "2026-07-\n'])
+def test_damaged_last_line_is_cut_off_the_file(data: Path, tail: str) -> None:
+    path = data / "out.jsonl"
+    run(buy_then_sell, data, path)
+    content = path.read_text()
+    path.write_text(content + tail)
+
+    def never(inputs, state: str) -> Decision:
+        raise AssertionError("no new decision expected")
+
+    run(never, data, path)
+
+    assert path.read_text() == content
+
+
+def test_complete_last_line_without_a_newline_is_kept(data: Path) -> None:
+    path = data / "out.jsonl"
+    run(buy_then_sell, data, path)
+    content = path.read_text()
+    path.write_text(content.removesuffix("\n"))
+
+    def never(inputs, state: str) -> Decision:
+        raise AssertionError("no new decision expected")
+
+    run(never, data, path)
+
+    assert path.read_text() == content
+
+
+def test_damaged_line_in_the_middle_is_an_error(data: Path) -> None:
+    path = data / "out.jsonl"
+    run(buy_then_sell, data, path)
+    lines = path.read_text().splitlines(keepends=True)
+    lines[3] = lines[3][:20] + "\n"
+    path.write_text("".join(lines))
+    damaged = path.read_bytes()
+
+    with pytest.raises(ValueError, match="line 4 is damaged"):
+        run(buy_then_sell, data, path)
+    assert path.read_bytes() == damaged
 
 
 def test_rejects_saved_decisions_that_do_not_fit_the_data(data: Path) -> None:
