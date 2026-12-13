@@ -1,4 +1,4 @@
-.PHONY: install fmt lint typecheck test check run prices news inputs clean
+.PHONY: install fmt lint typecheck test check run prices news inputs buy-and-hold clean
 
 install:
 	uv sync
@@ -32,6 +32,9 @@ news:
 # Example: make inputs TICKER=DHI DATE=2026-08-10
 inputs:
 	@uv run python -m ma_trading.data.show_inputs $(TICKER) $(DATE)
+
+buy-and-hold:
+	@uv run python -m ma_trading.baselines
 
 clean:
 	find . -type d \( -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache -o -name .mypy_cache \) -not -path "./.venv/*" -prune -exec rm -rf {} +

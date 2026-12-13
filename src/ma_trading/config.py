@@ -44,3 +44,8 @@ DECISION_TIME: time = time(9, 0)
 MAX_NEWS_PER_DECISION: int = 10
 # Longer summaries are cut, to limit the tokens sent to the model.
 MAX_SUMMARY_CHARS: int = 500
+
+# Backtest: the capital is split equally between the companies.
+RESULTS_DIR: Path = Path(__file__).resolve().parents[2] / "results"
+INITIAL_CAPITAL: float = 100_000.0  # USD
+TRANSACTION_COST: float = 0.001  # fraction of the transaction value
