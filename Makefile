@@ -1,4 +1,4 @@
-.PHONY: install fmt lint typecheck test check run clean
+.PHONY: install fmt lint typecheck test check run prices news clean
 
 install:
 	uv sync
@@ -22,6 +22,12 @@ check: lint typecheck test
 
 run:
 	uv run ma_trading
+
+prices:
+	uv run python -m ma_trading.data.prices
+
+news:
+	uv run python -m ma_trading.data.news
 
 clean:
 	find . -type d \( -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache -o -name .mypy_cache \) -not -path "./.venv/*" -prune -exec rm -rf {} +

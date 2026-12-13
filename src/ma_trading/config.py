@@ -1,2 +1,40 @@
+from datetime import date, time
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+# Resolved from the repository root; data/ is ignored by git.
+PRICES_DIR: Path = Path(__file__).resolve().parents[2] / "data" / "raw" / "prices"
+NEWS_DIR: Path = PRICES_DIR.parent / "news"
+
 APP_NAME: str = "ma_trading"
 DEFAULT_NAME: str = "world"
+
+# Ticker -> names to look for in a news headline or summary, in any letter case.
+COMPANIES: dict[str, tuple[str, ...]] = {
+    "AAPL": ("Apple",),
+    "JPM": ("JPMorgan", "JP Morgan", "J.P. Morgan"),
+    "DHI": ("D.R. Horton", "DR Horton"),
+    "XOM": ("Exxon",),
+    "JNJ": ("Johnson & Johnson",),
+}
+
+# Abbreviations and tickers, matched only as whole words written exactly like this.
+ABBREVIATIONS: dict[str, tuple[str, ...]] = {
+    "AAPL": ("AAPL",),
+    "JPM": ("JPM",),
+    "DHI": ("DHI",),
+    "XOM": ("XOM",),
+    "JNJ": ("J&J", "JNJ"),
+}
+
+# Date ranges; both ends are inclusive.
+PRICES_START: date = date(2025, 1, 1)
+PRICES_END: date = date(2026, 12, 11)
+
+NEWS_START: date = date(2025, 12, 14)
+NEWS_END: date = date(2026, 12, 12)
+
+# Decisions are made before the market opens; news published later is not visible.
+MARKET_TIMEZONE: ZoneInfo = ZoneInfo("America/New_York")
+DECISION_TIME: time = time(9, 0)
+MAX_NEWS_PER_DECISION: int = 10
