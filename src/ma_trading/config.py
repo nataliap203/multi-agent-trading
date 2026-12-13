@@ -34,6 +34,10 @@ PRICES_END: date = date(2026, 12, 11)
 NEWS_START: date = date(2025, 12, 14)
 NEWS_END: date = date(2026, 12, 12)
 
+# Decisions of the backtest fall within this range; both ends are inclusive.
+TEST_START: date = date(2026, 7, 6)
+TEST_END: date = date(2026, 12, 11)
+
 # Decisions are made before the market opens; news published later is not visible.
 MARKET_TIMEZONE: ZoneInfo = ZoneInfo("America/New_York")
 DECISION_TIME: time = time(9, 0)
