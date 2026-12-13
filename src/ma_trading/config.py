@@ -1,9 +1,13 @@
 from datetime import date
+from pathlib import Path
+
+# Resolved from the repository root; data/ is ignored by git.
+PRICES_DIR: Path = Path(__file__).resolve().parents[2] / "data" / "raw" / "prices"
 
 APP_NAME: str = "ma_trading"
 DEFAULT_NAME: str = "world"
 
-# Ticker -> nazwy, których szukamy w tytule lub streszczeniu wiadomości.
+# Ticker -> names to look for in a news headline or summary.
 COMPANIES: dict[str, tuple[str, ...]] = {
     "AAPL": ("Apple",),
     "JPM": ("JPMorgan",),
@@ -12,7 +16,7 @@ COMPANIES: dict[str, tuple[str, ...]] = {
     "JNJ": ("Johnson & Johnson",),
 }
 
-# Zakresy dat; obie granice włącznie.
+# Date ranges; both ends are inclusive.
 PRICES_START: date = date(2025, 1, 1)
 PRICES_END: date = date(2026, 12, 11)
 
