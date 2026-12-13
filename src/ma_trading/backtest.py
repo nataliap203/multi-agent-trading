@@ -6,13 +6,13 @@ appended to a JSONL file at once; running again with the same file replays the
 saved decisions and asks only for the missing ones.
 """
 
+import hashlib
 import json
 import math
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from enum import StrEnum
 from pathlib import Path
 
 import pandas as pd
@@ -28,22 +28,12 @@ from ma_trading.config import (
 )
 from ma_trading.data.decision_days import decision_pairs, load_sessions
 from ma_trading.data.inputs import WeeklyInputs, build_inputs, load_prices
+from ma_trading.prompts import user_message
+from ma_trading.schemas import Action, Decision, ModelAnswer
 
-
-class Action(StrEnum):
-    BUY = "BUY"
-    HOLD = "HOLD"
-    SELL = "SELL"
-
-
-@dataclass(frozen=True)
-class Decision:
-    action: Action
-    justification: str
-
-
-# Receives the weekly inputs and the description of the portfolio state.
-DecisionFunction = Callable[[WeeklyInputs, str], Decision]
+# Receives the weekly inputs and the description of the portfolio state. Variants
+# that call a language model return a ModelAnswer, the others just a Decision.
+DecisionFunction = Callable[[WeeklyInputs, str], Decision | ModelAnswer]
 
 
 @dataclass(frozen=True)
@@ -183,6 +173,32 @@ def append_record(path: Path, record: dict) -> None:
         file.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
+def input_hash(inputs: WeeklyInputs, portfolio_state: str) -> str:
+    """Fingerprint of the user message that describes one decision."""
+    return hashlib.sha256(user_message(inputs, portfolio_state).encode("utf-8")).hexdigest()
+
+
+def usage_fields(answer: Decision | ModelAnswer) -> dict:
+    """What a record says about the model call; empty values for a variant without a model."""
+    if isinstance(answer, ModelAnswer):
+        return {
+            "input_tokens": answer.input_tokens,
+            "output_tokens": answer.output_tokens,
+            "seconds": answer.seconds,
+            "model": answer.model,
+            "effort": answer.effort,
+            "prompt_version": answer.prompt_version,
+        }
+    return {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "seconds": 0.0,
+        "model": None,
+        "effort": None,
+        "prompt_version": None,
+    }
+
+
 def check_replay(path: Path, record: dict, price: float, portfolio: Portfolio) -> None:
     """Make sure a saved decision still leads to the saved state."""
     expected = {"price": price, "shares": portfolio.shares, "cash": portfolio.cash}
@@ -208,12 +224,17 @@ def run_backtest(
     pairs: list[tuple[date, date]] | None = None,
     prices_dir: Path = PRICES_DIR,
     news_dir: Path = NEWS_DIR,
+    tickers: Sequence[str] = tuple(COMPANIES),
 ) -> BacktestResult:
-    """Run all weeks and companies, saving every new decision to `path`."""
+    """Run all weeks and companies, saving every new decision to `path`.
+
+    Every company starts with the same share of the capital, also when only
+    some of them are run.
+    """
     if pairs is None:
         pairs = decision_pairs(load_sessions(prices_dir))
-    prices = {ticker: load_prices(ticker, prices_dir) for ticker in COMPANIES}
-    portfolios = {ticker: Portfolio(cash=INITIAL_CAPITAL / len(COMPANIES)) for ticker in COMPANIES}
+    prices = {ticker: load_prices(ticker, prices_dir) for ticker in tickers}
+    portfolios = {ticker: Portfolio(cash=INITIAL_CAPITAL / len(COMPANIES)) for ticker in tickers}
     records = load_records(path)
     weekly_values: list[WeeklyValue] = []
 
@@ -226,19 +247,23 @@ def run_backtest(
 
             if record is None:
                 inputs = build_inputs(ticker, previous, decision, prices_dir, news_dir)
-                answer = decide(inputs, portfolio.describe(inputs.technical.last_close))
-                traded = portfolio.execute(answer.action, open_price, decision)
+                state = portfolio.describe(inputs.technical.last_close)
+                answer = decide(inputs, state)
+                chosen = answer.decision if isinstance(answer, ModelAnswer) else answer
+                traded = portfolio.execute(chosen.action, open_price, decision)
                 append_record(
                     path,
                     {
                         "date": decision.isoformat(),
                         "ticker": ticker,
-                        "decision": answer.action,
+                        "decision": chosen.action,
                         "traded": traded,
                         "price": open_price,
                         "shares": portfolio.shares,
                         "cash": portfolio.cash,
-                        "justification": answer.justification,
+                        "justification": chosen.justification,
+                        **usage_fields(answer),
+                        "input_hash": input_hash(inputs, state),
                     },
                 )
             else:

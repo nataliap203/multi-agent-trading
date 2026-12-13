@@ -37,7 +37,7 @@ def test_metrics_of_a_short_series() -> None:
 
 def test_always_hold_ends_with_exactly_the_initial_capital(data: Path) -> None:
     def hold(inputs, portfolio_state: str) -> Decision:
-        return Decision(Action.HOLD, "test")
+        return Decision(action=Action.HOLD, justification="test")
 
     result = run_backtest(hold, data / "out.jsonl", PAIRS, prices_dir=data, news_dir=data)
 

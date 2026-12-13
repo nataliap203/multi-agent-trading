@@ -1,12 +1,14 @@
 import json
 from datetime import date
 from pathlib import Path
+from unittest.mock import ANY
 
 import pandas as pd
 import pytest
 
 from ma_trading.backtest import Action, Decision, Portfolio, results_path, run_backtest
 from ma_trading.config import COMPANIES
+from ma_trading.schemas import ModelAnswer
 
 DAY = date(2026, 7, 6)
 PAIRS = [(date(2026, 6, 29), DAY), (DAY, date(2026, 7, 13))]
@@ -67,7 +69,7 @@ def run(decide, data: Path, path: Path):
 
 
 def buy_then_sell(inputs, state: str) -> Decision:
-    return Decision(Action.BUY if inputs.decision_date == DAY else Action.SELL, "test")
+    return Decision(action=Action.BUY if inputs.decision_date == DAY else Action.SELL, justification="test")
 
 
 def read(path: Path) -> list[dict]:
@@ -94,7 +96,15 @@ def test_loop_goes_week_by_week_and_saves_every_decision(data: Path) -> None:
         "shares": pytest.approx(20_000 / (open_of(data, DAY) * 1.001)),
         "cash": 0.0,
         "justification": "test",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "seconds": 0.0,
+        "model": None,
+        "effort": None,
+        "prompt_version": None,
+        "input_hash": ANY,
     }
+    assert len({row["input_hash"] for row in rows}) == len(rows)
 
     # The first week is valued at the close of its Friday.
     week = result.weekly_values[0]
@@ -103,12 +113,36 @@ def test_loop_goes_week_by_week_and_saves_every_decision(data: Path) -> None:
     assert result.weekly_values[1].total == pytest.approx(5 * result.portfolios["AAPL"].cash)
 
 
+def test_saves_what_the_model_call_cost(data: Path) -> None:
+    path = data / "out.jsonl"
+
+    def decide(inputs, state: str) -> ModelAnswer:
+        return ModelAnswer(
+            decision=Decision(action=Action.BUY, justification="from a fake model"),
+            input_tokens=1500,
+            output_tokens=300,
+            seconds=2.5,
+            model="fake-model",
+            effort="low",
+            prompt_version="abc123",
+        )
+
+    result = run(decide, data, path)
+
+    row = read(path)[0]
+    assert (row["decision"], row["justification"], row["traded"]) == ("BUY", "from a fake model", True)
+    assert (row["input_tokens"], row["output_tokens"], row["seconds"]) == (1500, 300, 2.5)
+    assert (row["model"], row["effort"], row["prompt_version"]) == ("fake-model", "low", "abc123")
+    assert len(row["input_hash"]) == 64
+    assert result.portfolios["AAPL"].shares > 0
+
+
 def test_decision_function_sees_only_the_state_before_the_open(data: Path) -> None:
     seen: list[tuple[str, date, str]] = []
 
     def decide(inputs, state: str) -> Decision:
         seen.append((inputs.ticker, inputs.decision_date, state))
-        return Decision(Action.BUY, "test")
+        return Decision(action=Action.BUY, justification="test")
 
     run(decide, data, data / "out.jsonl")
 
