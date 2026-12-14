@@ -1,4 +1,4 @@
-"""Investment metrics of one run, computed from weekly portfolio values."""
+"""Investment metrics of one run, computed from weekly portfolio values, and the cost of its model calls."""
 
 import math
 from dataclasses import dataclass
@@ -6,9 +6,13 @@ from itertools import pairwise
 from statistics import mean, stdev
 
 from ma_trading.backtest import BacktestResult
-from ma_trading.config import INITIAL_CAPITAL
+from ma_trading.config import INITIAL_CAPITAL, INPUT_PRICE_PER_MTOK, OUTPUT_PRICE_PER_MTOK
 
 WEEKS_PER_YEAR = 52
+
+
+def cost_usd(input_tokens: int, output_tokens: int) -> float:
+    return (input_tokens * INPUT_PRICE_PER_MTOK + output_tokens * OUTPUT_PRICE_PER_MTOK) / 1_000_000
 
 
 @dataclass(frozen=True)

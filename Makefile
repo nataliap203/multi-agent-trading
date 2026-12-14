@@ -1,4 +1,4 @@
-.PHONY: install fmt lint typecheck test check run prices news inputs buy-and-hold trial single-agent clean
+.PHONY: install fmt lint typecheck test check run prices news inputs buy-and-hold trial single-agent summary report clean
 
 install:
 	uv sync
@@ -43,6 +43,15 @@ trial:
 # The next run of an experiment: make single-agent RUN=2
 single-agent:
 	@uv run python -m ma_trading.run single_agent --run $(RUN)
+
+# Counts BUY, HOLD, SELL and transactions, e.g. make summary FILE=results/buy_and_hold_run1.jsonl
+FILE ?= results/single_agent_run1.jsonl
+summary:
+	@uv run python -m ma_trading.summary $(FILE)
+
+# Tables and chart in results/report/; calls no model. RUN picks the single agent run.
+report:
+	@uv run python -m ma_trading.report --run $(RUN)
 
 clean:
 	find . -type d \( -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache -o -name .mypy_cache \) -not -path "./.venv/*" -prune -exec rm -rf {} +

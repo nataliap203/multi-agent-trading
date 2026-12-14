@@ -18,30 +18,17 @@ from langchain_core.runnables import RunnableLambda
 
 from ma_trading.backtest import DecisionFunction, run_backtest
 from ma_trading.baselines import buy_and_hold, single_agent
-from ma_trading.config import (
-    COMPANIES,
-    INPUT_PRICE_PER_MTOK,
-    NEWS_DIR,
-    OUTPUT_PRICE_PER_MTOK,
-    PRICES_DIR,
-    RESULTS_DIR,
-    TEST_END,
-    TEST_START,
-)
+from ma_trading.config import COMPANIES, NEWS_DIR, PRICES_DIR, RESULTS_DIR, TEST_END, TEST_START
 from ma_trading.data.decision_days import decision_pairs, load_sessions
 from ma_trading.data.inputs import WeeklyInputs
 from ma_trading.llm import create_llm, model_settings
-from ma_trading.metrics import format_metrics, value_series
+from ma_trading.metrics import cost_usd, format_metrics, value_series
 from ma_trading.prompts import system_prompt, user_message
 from ma_trading.records import load_records, results_path
 
 # Variants that call the language model, and therefore cost money.
 MODEL_VARIANTS = ("single_agent",)
 VARIANTS = ("buy_and_hold", *MODEL_VARIANTS)
-
-
-def cost_usd(input_tokens: int, output_tokens: int) -> float:
-    return (input_tokens * INPUT_PRICE_PER_MTOK + output_tokens * OUTPUT_PRICE_PER_MTOK) / 1_000_000
 
 
 def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
