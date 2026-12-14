@@ -51,3 +51,17 @@ def max_drawdown(values: list[float]) -> float:
 
 def compute_metrics(values: list[float]) -> Metrics:
     return Metrics(total_return(values), sharpe_ratio(values), max_drawdown(values))
+
+
+def format_metrics(values: list[float]) -> str:
+    """Return the final value and the metrics of a value series, one per line."""
+    metrics = compute_metrics(values)
+    sharpe = "n/a" if metrics.sharpe is None else f"{metrics.sharpe:.2f}"
+    return "\n".join(
+        [
+            f"Final value: {values[-1]:.2f} USD",
+            f"Total return: {metrics.total_return:+.2%}",
+            f"Sharpe ratio: {sharpe}",
+            f"Max drawdown: {metrics.max_drawdown:.2%}",
+        ]
+    )

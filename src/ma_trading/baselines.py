@@ -11,7 +11,7 @@ from ma_trading.backtest import Action, Decision, DecisionFunction, run_backtest
 from ma_trading.config import RESULTS_DIR
 from ma_trading.data.inputs import WeeklyInputs
 from ma_trading.llm import ask_decision
-from ma_trading.metrics import compute_metrics, value_series
+from ma_trading.metrics import format_metrics, value_series
 from ma_trading.prompts import system_prompt, user_message
 from ma_trading.records import results_path
 from ma_trading.schemas import ModelAnswer
@@ -40,14 +40,9 @@ def main(results_dir: Path = RESULTS_DIR) -> None:
     """Run buy and hold once and print its metrics."""
     path = results_path("buy_and_hold", 1, results_dir)
     values = value_series(run_backtest(buy_and_hold, path))
-    metrics = compute_metrics(values)
-    sharpe = "n/a" if metrics.sharpe is None else f"{metrics.sharpe:.2f}"
 
     print(f"Buy and hold, {len(values) - 1} weeks")
-    print(f"Final value: {values[-1]:.2f} USD")
-    print(f"Total return: {metrics.total_return:+.2%}")
-    print(f"Sharpe ratio: {sharpe}")
-    print(f"Max drawdown: {metrics.max_drawdown:.2%}")
+    print(format_metrics(values))
     print(f"Decisions: {path}")
 
 
