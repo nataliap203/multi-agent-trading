@@ -221,6 +221,6 @@ __marimo__/
 
 
 /data/
-/docs/
+# /docs/
 
 results/*/
