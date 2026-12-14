@@ -77,11 +77,20 @@ def test_changed_prompt_stops_before_a_new_call(data: Path, model: FakeModel, mo
     assert len(model.requests) == 3
 
 
-def test_whole_test_period_goes_to_the_results_folder(data: Path, model: FakeModel) -> None:
+def test_whole_test_period_goes_to_the_results_folder(data: Path, model: FakeModel, capsys) -> None:
     start(data, "buy_and_hold", "--run", "1")
 
     assert (data / "results" / "buy_and_hold_run1.jsonl").exists()
     assert model.requests == []
+    output = capsys.readouterr().out
+    for label in ("Final value", "Total return", "Sharpe ratio", "Max drawdown"):
+        assert label in output
+
+
+def test_trial_prints_no_metrics(data: Path, model: FakeModel, capsys) -> None:
+    start(data, "single_agent", *JUNE)
+
+    assert "Total return" not in capsys.readouterr().out
 
 
 def test_cost() -> None:

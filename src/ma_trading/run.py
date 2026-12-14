@@ -18,29 +18,17 @@ from langchain_core.runnables import RunnableLambda
 
 from ma_trading.backtest import DecisionFunction, run_backtest
 from ma_trading.baselines import buy_and_hold, single_agent
-from ma_trading.config import (
-    COMPANIES,
-    INPUT_PRICE_PER_MTOK,
-    NEWS_DIR,
-    OUTPUT_PRICE_PER_MTOK,
-    PRICES_DIR,
-    RESULTS_DIR,
-    TEST_END,
-    TEST_START,
-)
+from ma_trading.config import COMPANIES, NEWS_DIR, PRICES_DIR, RESULTS_DIR, TEST_END, TEST_START
 from ma_trading.data.decision_days import decision_pairs, load_sessions
 from ma_trading.data.inputs import WeeklyInputs
 from ma_trading.llm import create_llm, model_settings
+from ma_trading.metrics import cost_usd, format_metrics, value_series
 from ma_trading.prompts import system_prompt, user_message
 from ma_trading.records import load_records, results_path
 
 # Variants that call the language model, and therefore cost money.
 MODEL_VARIANTS = ("single_agent",)
 VARIANTS = ("buy_and_hold", *MODEL_VARIANTS)
-
-
-def cost_usd(input_tokens: int, output_tokens: int) -> float:
-    return (input_tokens * INPUT_PRICE_PER_MTOK + output_tokens * OUTPUT_PRICE_PER_MTOK) / 1_000_000
 
 
 def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
@@ -130,7 +118,9 @@ def main(
     else:
         decide = buy_and_hold
 
-    run_backtest(decide, path, pairs, prices_dir=prices_dir, news_dir=news_dir, tickers=tickers, settings=settings)
+    result = run_backtest(
+        decide, path, pairs, prices_dir=prices_dir, news_dir=news_dir, tickers=tickers, settings=settings
+    )
 
     records = load_records(path)
     rows = [records[key] for key in keys]
@@ -147,6 +137,12 @@ def main(
         print(f"Prompt version: {', '.join(versions)}")
         if len(keys) != len(new):
             print("Saved decisions were not asked again.")
+
+    # The metrics start from the whole capital, so they mean nothing for a part of the companies or weeks.
+    if whole_test:
+        print(f"\n{args.variant}, run {args.run}, {len(pairs)} weeks")
+        print(format_metrics(value_series(result)))
+        print(f"Decisions: {path}")
 
 
 if __name__ == "__main__":
