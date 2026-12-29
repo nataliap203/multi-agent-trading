@@ -140,8 +140,8 @@ def test_saves_what_the_model_call_cost(data: Path) -> None:
 def test_saves_the_conversation_of_several_agents(data: Path) -> None:
     path = data / "out.jsonl"
     conversation = (
-        AgentMessage("technical", 1, {"signal": "BUY"}, 100, 20),
-        AgentMessage("manager", 1, {"action": "BUY"}, 300, 40),
+        AgentMessage("technical", 1, {"signal": "BUY"}, 100, 20, seconds=0.5),
+        AgentMessage("manager", 1, {"action": "BUY"}, 300, 40, seconds=0.25),
     )
 
     def decide(inputs, state: str) -> ModelAnswer:
@@ -157,8 +157,22 @@ def test_saves_the_conversation_of_several_agents(data: Path) -> None:
     run_backtest(decide, path, PAIRS, prices_dir=data, news_dir=data, settings=SETTINGS)
 
     assert read(path)[0]["conversation"] == [
-        {"agent": "technical", "round": 1, "content": {"signal": "BUY"}, "input_tokens": 100, "output_tokens": 20},
-        {"agent": "manager", "round": 1, "content": {"action": "BUY"}, "input_tokens": 300, "output_tokens": 40},
+        {
+            "agent": "technical",
+            "round": 1,
+            "content": {"signal": "BUY"},
+            "input_tokens": 100,
+            "output_tokens": 20,
+            "seconds": 0.5,
+        },
+        {
+            "agent": "manager",
+            "round": 1,
+            "content": {"action": "BUY"},
+            "input_tokens": 300,
+            "output_tokens": 40,
+            "seconds": 0.25,
+        },
     ]
     # A replay of such a file works as for any other.
     run_backtest(never_answer, path, PAIRS, prices_dir=data, news_dir=data, settings=SETTINGS)

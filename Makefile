@@ -63,9 +63,9 @@ FILE ?= results/single_agent_run1.jsonl
 summary:
 	@uv run python -m ma_trading.summary $(FILE)
 
-# Tables and chart in results/report/; calls no model. RUN picks the single agent run.
+# Tables and chart in results/report/ from all complete runs in results/; calls no model.
 report:
-	@uv run python -m ma_trading.report --run $(RUN)
+	@uv run python -m ma_trading.report
 
 clean:
 	find . -type d \( -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache -o -name .mypy_cache \) -not -path "./.venv/*" -prune -exec rm -rf {} +

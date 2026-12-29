@@ -47,7 +47,7 @@ Fill in the keys in `.env`:
 | `make trial` | tries the agent on Apple in June 2026 (**paid**) |
 | `make single-agent RUN=1` | runs the single agent over the whole test period (**paid**) |
 | `make summary` | counts decisions and transactions of a run |
-| `make report RUN=1` | writes comparison tables and a chart to `results/report/` |
+| `make report` | compares all runs in `results/` and writes tables and a chart to `results/report/` |
 | `make test` | runs the tests; they make no real model calls |
 
 The program asks for confirmation before paid model calls.
