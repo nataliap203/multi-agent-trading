@@ -124,11 +124,16 @@ def test_ask_structured_returns_the_parsed_answer_in_the_requested_format(
     assert create.call_args.kwargs["output_config"]["format"]["type"] == "json_schema"
 
 
-def test_ask_structured_asks_once_more_and_then_stops(llm: ChatAnthropic, client: MagicMock) -> None:
+def test_ask_structured_asks_once_more_and_counts_both_attempts(llm: ChatAnthropic, client: MagicMock) -> None:
     create = answer_with(client, reply(TOO_MUCH_EVIDENCE, 1000, 100), reply(REPORT, 1000, 150))
-    assert ask_structured(llm, AnalystReport, "SYSTEM", "USER").output_tokens == 250
+
+    answer = ask_structured(llm, AnalystReport, "SYSTEM", "USER")
+
+    assert (answer.input_tokens, answer.output_tokens) == (2000, 250)
     assert create.call_count == 2
 
+
+def test_ask_structured_stops_after_the_second_invalid_answer(llm: ChatAnthropic, client: MagicMock) -> None:
     bad = reply(TOO_MUCH_EVIDENCE)
     create = answer_with(client, bad, bad, reply(REPORT))
     with pytest.raises(InvalidAnswerError, match="no valid AnalystReport after 2 attempts"):
