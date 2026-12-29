@@ -12,7 +12,10 @@ PROMPTS_DIR = Path(__file__).parent
 DECIDING_ROLES = ("single_agent", "manager")
 
 # The roles of every variant that calls a model. Their order is fixed: it decides the prompt version.
-VARIANT_ROLES = {"single_agent": ("single_agent",)}
+VARIANT_ROLES = {
+    "single_agent": ("single_agent",),
+    "parallel": ("technical_analyst", "news_analyst", "critic", "manager"),
+}
 
 
 def load_prompt(name: str) -> str:
@@ -41,9 +44,15 @@ def prompt_version(prompts: Sequence[str]) -> str:
 
 def user_message(inputs: WeeklyInputs, portfolio_state: str) -> str:
     """Return the three data sections of one decision."""
-    sections = {
-        "technical_data": format_technical(inputs),
-        "news": format_news(inputs),
-        "portfolio": portfolio_state,
-    }
+    return format_sections(
+        {
+            "technical_data": format_technical(inputs),
+            "news": format_news(inputs),
+            "portfolio": portfolio_state,
+        }
+    )
+
+
+def format_sections(sections: dict[str, str]) -> str:
+    """Wrap every text in tags with its name, as the instructions of the roles refer to them."""
     return "\n\n".join(f"<{name}>\n{text}\n</{name}>" for name, text in sections.items())
