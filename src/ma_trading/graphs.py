@@ -43,11 +43,11 @@ def parallel_graph(ask: agents.Ask) -> CompiledStateGraph:
 
     def critic(state: State) -> dict:
         reports = _statement_of(state, "technical_analyst"), _statement_of(state, "news_analyst")
-        return {"messages": [agents.critic(ask, *reports)]}
+        return {"messages": [agents.critic(ask, state["inputs"], *reports)]}
 
     def manager(state: State) -> dict:
         statements = (_statement_of(state, role) for role in ("technical_analyst", "news_analyst", "critic"))
-        return {"messages": [agents.manager(ask, *statements, state["portfolio_state"])]}
+        return {"messages": [agents.manager(ask, state["inputs"], *statements, state["portfolio_state"])]}
 
     # A TypedDict is a valid state; the type checker does not match it against LangGraph's bound.
     graph = StateGraph(State)  # ty: ignore[invalid-argument-type]

@@ -1,4 +1,4 @@
-.PHONY: install fmt lint typecheck test check run prices news inputs buy-and-hold trial single-agent summary report clean
+.PHONY: install fmt lint typecheck test check run prices news inputs buy-and-hold trial single-agent trial-parallel parallel summary report clean
 
 install:
 	uv sync
@@ -43,6 +43,13 @@ trial:
 # The next run of an experiment: make single-agent RUN=2
 single-agent:
 	@uv run python -m ma_trading.run single_agent --run $(RUN)
+
+# The parallel strategy: four model calls per decision. Same arguments as for the single agent.
+trial-parallel:
+	@uv run python -m ma_trading.run parallel --run $(RUN) --tickers AAPL --start 2026-06-08 --end 2026-06-29
+
+parallel:
+	@uv run python -m ma_trading.run parallel --run $(RUN)
 
 # Counts BUY, HOLD, SELL and transactions, e.g. make summary FILE=results/buy_and_hold_run1.jsonl
 FILE ?= results/single_agent_run1.jsonl
