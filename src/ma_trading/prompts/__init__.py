@@ -12,9 +12,12 @@ PROMPTS_DIR = Path(__file__).parent
 DECIDING_ROLES = ("single_agent", "manager")
 
 # The roles of every variant that calls a model. Their order is fixed: it decides the prompt version.
+TEAM_ROLES = ("technical_analyst", "news_analyst", "critic", "manager")
 VARIANT_ROLES = {
     "single_agent": ("single_agent",),
-    "parallel": ("technical_analyst", "news_analyst", "critic", "manager"),
+    # Both strategies use the same role files; the group chat adds group_chat.md to each.
+    "parallel": TEAM_ROLES,
+    "group_chat": TEAM_ROLES,
 }
 
 
@@ -22,16 +25,23 @@ def load_prompt(name: str) -> str:
     return (PROMPTS_DIR / f"{name}.md").read_text(encoding="utf-8").strip()
 
 
-def system_prompt(role: str) -> str:
-    """Return the instructions of a role, followed by the decision rules if the role decides."""
-    if role not in DECIDING_ROLES:
-        return load_prompt(role)
-    return f"{load_prompt(role)}\n\n{load_prompt('common')}"
+def system_prompt(role: str, variant: str | None = None) -> str:
+    """Return the instructions of a role in a variant.
+
+    The role file comes first, then the decision rules if the role decides, then
+    what only the organisation of the variant calls for.
+    """
+    names = [role]
+    if role in DECIDING_ROLES:
+        names.append("common")
+    if variant == "group_chat":
+        names.append("group_chat")
+    return "\n\n".join(load_prompt(name) for name in names)
 
 
 def variant_prompts(variant: str) -> list[str]:
     """Return the system prompts of all agents of a variant, in a fixed order."""
-    return [system_prompt(role) for role in VARIANT_ROLES[variant]]
+    return [system_prompt(role, variant) for role in VARIANT_ROLES[variant]]
 
 
 def prompt_version(prompts: Sequence[str]) -> str:

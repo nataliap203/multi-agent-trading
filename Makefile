@@ -1,4 +1,4 @@
-.PHONY: install fmt lint typecheck test check run prices news inputs buy-and-hold trial single-agent trial-parallel parallel summary report clean
+.PHONY: install fmt lint typecheck test check run prices news inputs buy-and-hold trial single-agent trial-parallel parallel trial-group-chat group-chat summary report clean
 
 install:
 	uv sync
@@ -50,6 +50,13 @@ trial-parallel:
 
 parallel:
 	@uv run python -m ma_trading.run parallel --run $(RUN)
+
+# The group chat: four or seven model calls per decision.
+trial-group-chat:
+	@uv run python -m ma_trading.run group_chat --run $(RUN) --tickers AAPL --start 2026-06-08 --end 2026-06-29
+
+group-chat:
+	@uv run python -m ma_trading.run group_chat --run $(RUN)
 
 # Counts BUY, HOLD, SELL and transactions, e.g. make summary FILE=results/buy_and_hold_run1.jsonl
 FILE ?= results/single_agent_run1.jsonl

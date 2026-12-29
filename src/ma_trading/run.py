@@ -21,14 +21,14 @@ from ma_trading.baselines import buy_and_hold, single_agent
 from ma_trading.config import COMPANIES, NEWS_DIR, PRICES_DIR, RESULTS_DIR, TEST_END, TEST_START
 from ma_trading.data.decision_days import decision_pairs, load_sessions
 from ma_trading.data.inputs import WeeklyInputs
-from ma_trading.graphs import parallel
+from ma_trading.graphs import group_chat, parallel
 from ma_trading.llm import create_llm, model_settings
 from ma_trading.metrics import cost_usd, format_metrics, value_series
 from ma_trading.prompts import VARIANT_ROLES, user_message, variant_prompts
 from ma_trading.records import load_records, results_path
 
 # Variants that call the language model, and therefore cost money.
-MODEL_VARIANTS = ("single_agent", "parallel")
+MODEL_VARIANTS = ("single_agent", "parallel", "group_chat")
 VARIANTS = ("buy_and_hold", *MODEL_VARIANTS)
 
 
@@ -103,7 +103,10 @@ def main(
     calls_model = args.variant in MODEL_VARIANTS
     settings = None
     if calls_model:
-        calls = len(VARIANT_ROLES[args.variant]) * len(new)  # every role is asked once per decision
+        calls = str(len(VARIANT_ROLES[args.variant]) * len(new))  # every role is asked once per decision
+        if args.variant == "group_chat" and new:
+            # A second round repeats everybody but the manager.
+            calls = f"{calls} to {7 * len(new)}"
         print(f"Model calls to make: {calls} (an invalid answer is asked for once more)")
         if new:
             if not os.getenv("ANTHROPIC_API_KEY"):
@@ -115,7 +118,7 @@ def main(
         inputs_dir = path.with_suffix("")
         llm = create_llm()
         settings = model_settings(llm, variant_prompts(args.variant))
-        strategy = {"single_agent": single_agent, "parallel": parallel}[args.variant]
+        strategy = {"single_agent": single_agent, "parallel": parallel, "group_chat": group_chat}[args.variant]
         decide = saved_and_traced(strategy(llm), args.variant, args.run, inputs_dir)
     else:
         decide = buy_and_hold
