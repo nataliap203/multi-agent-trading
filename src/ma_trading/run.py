@@ -21,13 +21,14 @@ from ma_trading.baselines import buy_and_hold, single_agent
 from ma_trading.config import COMPANIES, NEWS_DIR, PRICES_DIR, RESULTS_DIR, TEST_END, TEST_START
 from ma_trading.data.decision_days import decision_pairs, load_sessions
 from ma_trading.data.inputs import WeeklyInputs
+from ma_trading.graphs import parallel
 from ma_trading.llm import create_llm, model_settings
 from ma_trading.metrics import cost_usd, format_metrics, value_series
-from ma_trading.prompts import user_message, variant_prompts
+from ma_trading.prompts import VARIANT_ROLES, user_message, variant_prompts
 from ma_trading.records import load_records, results_path
 
 # Variants that call the language model, and therefore cost money.
-MODEL_VARIANTS = ("single_agent",)
+MODEL_VARIANTS = ("single_agent", "parallel")
 VARIANTS = ("buy_and_hold", *MODEL_VARIANTS)
 
 
@@ -42,7 +43,7 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
 
 
 def saved_and_traced(decide: DecisionFunction, variant: str, run: int, directory: Path) -> DecisionFunction:
-    """Keep the message of every new decision, and name its trace in LangSmith."""
+    """Keep the input data of every new decision, and name its trace in LangSmith."""
 
     def wrapped(inputs: WeeklyInputs, portfolio_state: str):
         name = f"{inputs.ticker}_{inputs.decision_date}"
@@ -102,7 +103,8 @@ def main(
     calls_model = args.variant in MODEL_VARIANTS
     settings = None
     if calls_model:
-        print(f"Model calls to make: {len(new)} (an invalid answer is asked for once more)")
+        calls = len(VARIANT_ROLES[args.variant]) * len(new)  # every role is asked once per decision
+        print(f"Model calls to make: {calls} (an invalid answer is asked for once more)")
         if new:
             if not os.getenv("ANTHROPIC_API_KEY"):
                 raise SystemExit("ANTHROPIC_API_KEY is missing from the environment and the .env file")
@@ -113,7 +115,8 @@ def main(
         inputs_dir = path.with_suffix("")
         llm = create_llm()
         settings = model_settings(llm, variant_prompts(args.variant))
-        decide = saved_and_traced(single_agent(llm), args.variant, args.run, inputs_dir)
+        strategy = {"single_agent": single_agent, "parallel": parallel}[args.variant]
+        decide = saved_and_traced(strategy(llm), args.variant, args.run, inputs_dir)
     else:
         decide = buy_and_hold
 
@@ -131,7 +134,7 @@ def main(
         paid = sum(cost_usd(records[key]["input_tokens"], records[key]["output_tokens"]) for key in new)
         print(f"\nTokens of these decisions: {input_tokens} input, {output_tokens} output")
         print(f"Cost: {cost_usd(input_tokens, output_tokens):.6f} USD, of which new in this run: {paid:.6f} USD")
-        print(f"Messages sent to the model: {path.with_suffix('')}")
+        print(f"Input data of the decisions: {path.with_suffix('')}")
         versions = sorted({row["prompt_version"] for row in rows})
         print(f"Prompt version: {', '.join(versions)}")
         if len(keys) != len(new):
