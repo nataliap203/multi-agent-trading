@@ -114,4 +114,5 @@ def _statement(
         content=answer.parsed.model_dump(mode="json"),
         input_tokens=answer.input_tokens,
         output_tokens=answer.output_tokens,
+        seconds=answer.seconds,
     )

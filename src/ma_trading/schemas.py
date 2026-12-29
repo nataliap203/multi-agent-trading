@@ -71,6 +71,7 @@ class AgentMessage:
     content: dict[str, Any]  # the agent's answer
     input_tokens: int
     output_tokens: int
+    seconds: float | None = None  # time of this answer; None in records saved without it
 
 
 @dataclass(frozen=True)
