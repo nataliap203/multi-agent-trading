@@ -11,9 +11,9 @@ from anthropic.types import Message
 from langchain_anthropic import ChatAnthropic
 
 from ma_trading.config import EFFORT, MAX_TOKENS, MODEL, TRANSACTION_COST
-from ma_trading.llm import InvalidAnswerError, ask_decision, create_llm
+from ma_trading.llm import InvalidAnswerError, ask_decision, ask_structured, create_llm
 from ma_trading.prompts import system_prompt
-from ma_trading.schemas import Action
+from ma_trading.schemas import Action, AnalystReport
 
 VALID = '{"action": "BUY", "justification": "The trend is up. The news is good."}'
 INVALID = '{"action": "WAIT", "justification": "x"}'
@@ -104,6 +104,35 @@ def test_stops_after_the_second_invalid_answer(
 
     with pytest.raises(InvalidAnswerError, match=f"{stop_reason}, tokens used: 2000 input, 400 output"):
         ask_decision(llm, "SYSTEM", "USER")
+    assert create.call_count == 2
+
+
+REPORT = '{"signal": "SELL", "reason": "Downtrend.", "evidence": ["RSI = 32"]}'
+TOO_MUCH_EVIDENCE = '{"signal": "SELL", "reason": "x", "evidence": ["a", "b", "c", "d", "e", "f"]}'
+
+
+def test_ask_structured_returns_the_parsed_answer_in_the_requested_format(
+    llm: ChatAnthropic, client: MagicMock
+) -> None:
+    create = answer_with(client, reply(REPORT, 1200, 150))
+
+    answer = ask_structured(llm, AnalystReport, "SYSTEM", "USER")
+
+    assert answer.parsed == AnalystReport(signal=Action.SELL, reason="Downtrend.", evidence=["RSI = 32"])
+    assert (answer.input_tokens, answer.output_tokens) == (1200, 150)
+    assert answer.seconds >= 0
+    assert create.call_args.kwargs["output_config"]["format"]["type"] == "json_schema"
+
+
+def test_ask_structured_asks_once_more_and_then_stops(llm: ChatAnthropic, client: MagicMock) -> None:
+    create = answer_with(client, reply(TOO_MUCH_EVIDENCE, 1000, 100), reply(REPORT, 1000, 150))
+    assert ask_structured(llm, AnalystReport, "SYSTEM", "USER").output_tokens == 250
+    assert create.call_count == 2
+
+    bad = reply(TOO_MUCH_EVIDENCE)
+    create = answer_with(client, bad, bad, reply(REPORT))
+    with pytest.raises(InvalidAnswerError, match="no valid AnalystReport after 2 attempts"):
+        ask_structured(llm, AnalystReport, "SYSTEM", "USER")
     assert create.call_count == 2
 
 

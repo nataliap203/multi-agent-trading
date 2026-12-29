@@ -10,7 +10,7 @@ import pytest
 from ma_trading.backtest import Action, Decision, Portfolio, run_backtest
 from ma_trading.config import COMPANIES, MARKET_TIMEZONE
 from ma_trading.records import results_path
-from ma_trading.schemas import ModelAnswer, ModelSettings
+from ma_trading.schemas import AgentMessage, ModelAnswer, ModelSettings
 
 DAY = date(2026, 7, 6)
 PAIRS = [(date(2026, 6, 29), DAY), (DAY, date(2026, 7, 13))]
@@ -135,6 +135,33 @@ def test_saves_what_the_model_call_cost(data: Path) -> None:
     assert (row["model"], row["effort"], row["prompt_version"]) == ("fake-model", "low", "abc123")
     assert len(row["input_hash"]) == 64
     assert result.portfolios["AAPL"].shares > 0
+
+
+def test_saves_the_conversation_of_several_agents(data: Path) -> None:
+    path = data / "out.jsonl"
+    conversation = (
+        AgentMessage("technical", 1, {"signal": "BUY"}, 100, 20),
+        AgentMessage("manager", 1, {"action": "BUY"}, 300, 40),
+    )
+
+    def decide(inputs, state: str) -> ModelAnswer:
+        return ModelAnswer(
+            decision=Decision(action=Action.BUY, justification="test"),
+            input_tokens=400,
+            output_tokens=60,
+            seconds=1.0,
+            settings=SETTINGS,
+            conversation=conversation,
+        )
+
+    run_backtest(decide, path, PAIRS, prices_dir=data, news_dir=data, settings=SETTINGS)
+
+    assert read(path)[0]["conversation"] == [
+        {"agent": "technical", "round": 1, "content": {"signal": "BUY"}, "input_tokens": 100, "output_tokens": 20},
+        {"agent": "manager", "round": 1, "content": {"action": "BUY"}, "input_tokens": 300, "output_tokens": 40},
+    ]
+    # A replay of such a file works as for any other.
+    run_backtest(never_answer, path, PAIRS, prices_dir=data, news_dir=data, settings=SETTINGS)
 
 
 def test_decision_function_sees_only_the_state_before_the_open(data: Path) -> None:

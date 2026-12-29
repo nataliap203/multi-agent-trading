@@ -23,7 +23,7 @@ from ma_trading.data.decision_days import decision_pairs, load_sessions
 from ma_trading.data.inputs import WeeklyInputs
 from ma_trading.llm import create_llm, model_settings
 from ma_trading.metrics import cost_usd, format_metrics, value_series
-from ma_trading.prompts import system_prompt, user_message
+from ma_trading.prompts import user_message, variant_prompts
 from ma_trading.records import load_records, results_path
 
 # Variants that call the language model, and therefore cost money.
@@ -112,8 +112,7 @@ def main(
                 raise SystemExit("Stopped, nothing was sent to the model")
         inputs_dir = path.with_suffix("")
         llm = create_llm()
-        # A model variant is named after the role whose prompt it uses.
-        settings = model_settings(llm, system_prompt(args.variant))
+        settings = model_settings(llm, variant_prompts(args.variant))
         decide = saved_and_traced(single_agent(llm), args.variant, args.run, inputs_dir)
     else:
         decide = buy_and_hold

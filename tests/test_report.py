@@ -8,6 +8,7 @@ import pytest
 from ma_trading import report
 from ma_trading.backtest import Action, Decision, run_backtest
 from ma_trading.records import results_path
+from ma_trading.schemas import AgentMessage, ModelAnswer, ModelSettings
 
 
 def buy(inputs, state: str) -> Decision:
@@ -60,6 +61,27 @@ def test_writes_tables_and_chart(data: Path, results: Path) -> None:
     assert companies[1][3:] == ["100%", f"{(weeks - 1) / weeks:.0%}"]
     assert (results / "report" / "portfolio.png").stat().st_size > 0
     assert results_path("single_agent", 1, results).read_bytes() == before
+
+
+def test_tolerates_records_with_a_conversation(data: Path, results: Path) -> None:
+    def team(inputs, state: str) -> ModelAnswer:
+        return ModelAnswer(
+            decision=Decision(action=Action.HOLD, justification="test"),
+            input_tokens=10,
+            output_tokens=5,
+            seconds=1.0,
+            settings=ModelSettings(model="fake-model", effort="low", prompt_version="abc123"),
+            conversation=(AgentMessage("technical", 1, {"signal": "HOLD"}, 4, 2),),
+        )
+
+    path = results_path("single_agent", 2, results)
+    run_backtest(team, path, prices_dir=data, news_dir=data)
+    decisions = len(path.read_text().splitlines())
+
+    report.main(["--run", "2"], results_dir=results, prices_dir=data)
+
+    main_table = read_csv(results / "report" / "main_table.csv")
+    assert main_table[5] == ["Tokens (input / output)", "–", f"{10 * decisions} / {5 * decisions}"]
 
 
 def test_rejects_an_incomplete_run(data: Path, results: Path) -> None:
