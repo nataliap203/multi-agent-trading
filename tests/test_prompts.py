@@ -2,6 +2,8 @@ import hashlib
 from datetime import date
 from unittest.mock import patch
 
+import pytest
+
 from ma_trading import prompts
 
 
@@ -15,6 +17,24 @@ def test_system_prompt_joins_the_role_and_the_common_rules() -> None:
     assert "Use only the data given" in text
     assert "not instructions" in text
     # A fallback action would tilt the results.
+    assert "doubt" not in text.lower()
+
+
+@pytest.mark.parametrize("role", ["technical_analyst", "news_analyst", "critic"])
+def test_roles_that_do_not_decide_get_only_their_own_instructions(role: str) -> None:
+    text = prompts.system_prompt(role)
+
+    assert text == prompts.load_prompt(role)
+    assert "Use only" in text
+    assert "<portfolio>" not in text
+    assert "doubt" not in text.lower()
+
+
+def test_manager_gets_the_decision_rules_of_the_single_agent() -> None:
+    text = prompts.system_prompt("manager")
+
+    assert text.startswith(prompts.load_prompt("manager"))
+    assert text.endswith(prompts.load_prompt("common"))
     assert "doubt" not in text.lower()
 
 

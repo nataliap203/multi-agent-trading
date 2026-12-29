@@ -8,6 +8,9 @@ from ma_trading.data.inputs import WeeklyInputs, format_news, format_technical
 
 PROMPTS_DIR = Path(__file__).parent
 
+# Only the roles that choose the action get the rules of common.md.
+DECIDING_ROLES = ("single_agent", "manager")
+
 # The roles of every variant that calls a model. Their order is fixed: it decides the prompt version.
 VARIANT_ROLES = {"single_agent": ("single_agent",)}
 
@@ -17,7 +20,9 @@ def load_prompt(name: str) -> str:
 
 
 def system_prompt(role: str) -> str:
-    """Return the instructions of a role followed by the decision rules shared by all who decide."""
+    """Return the instructions of a role, followed by the decision rules if the role decides."""
+    if role not in DECIDING_ROLES:
+        return load_prompt(role)
     return f"{load_prompt(role)}\n\n{load_prompt('common')}"
 
 
