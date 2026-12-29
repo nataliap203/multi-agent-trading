@@ -29,6 +29,13 @@ def test_counts_decisions_apart_from_transactions(tmp_path: Path) -> None:
     assert counts["JPM"] == {"HOLD": 1, "SELL": 1, "decisions": 2}
 
 
+def test_tolerates_records_with_a_conversation(tmp_path: Path) -> None:
+    record = {"ticker": "AAPL", "decision": "BUY", "traded": True, "conversation": [{"agent": "technical"}]}
+    (tmp_path / "run.jsonl").write_text(json.dumps(record) + "\n", encoding="utf-8")
+
+    assert count_decisions(tmp_path / "run.jsonl")["AAPL"]["transactions"] == 1
+
+
 def test_prints_totals(tmp_path: Path, capsys) -> None:
     write(tmp_path / "run.jsonl", ROWS)
 

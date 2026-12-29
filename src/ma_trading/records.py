@@ -70,12 +70,16 @@ def input_hash(inputs: WeeklyInputs, portfolio_state: str) -> str:
 def usage_fields(answer: Decision | ModelAnswer) -> dict:
     """What a record says about the model call; empty values for a variant without a model."""
     if isinstance(answer, ModelAnswer):
-        return {
+        fields = {
             "input_tokens": answer.input_tokens,
             "output_tokens": answer.output_tokens,
             "seconds": answer.seconds,
             **asdict(answer.settings),
         }
+        # Only variants with several agents have a conversation; other records stay as they were.
+        if answer.conversation is not None:
+            fields["conversation"] = [asdict(message) for message in answer.conversation]
+        return fields
     return {
         "input_tokens": 0,
         "output_tokens": 0,

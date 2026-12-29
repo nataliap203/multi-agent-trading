@@ -221,6 +221,8 @@ __marimo__/
 
 
 /data/
-/docs/
+# /docs/
+
+.DS_Store
 
 results/*/

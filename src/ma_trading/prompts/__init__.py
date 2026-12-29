@@ -1,10 +1,15 @@
 """Assemble the messages sent to the model from the prompt files of this folder."""
 
+import hashlib
+from collections.abc import Sequence
 from pathlib import Path
 
 from ma_trading.data.inputs import WeeklyInputs, format_news, format_technical
 
 PROMPTS_DIR = Path(__file__).parent
+
+# The roles of every variant that calls a model. Their order is fixed: it decides the prompt version.
+VARIANT_ROLES = {"single_agent": ("single_agent",)}
 
 
 def load_prompt(name: str) -> str:
@@ -14,6 +19,19 @@ def load_prompt(name: str) -> str:
 def system_prompt(role: str) -> str:
     """Return the instructions of a role followed by the decision rules shared by all who decide."""
     return f"{load_prompt(role)}\n\n{load_prompt('common')}"
+
+
+def variant_prompts(variant: str) -> list[str]:
+    """Return the system prompts of all agents of a variant, in a fixed order."""
+    return [system_prompt(role) for role in VARIANT_ROLES[variant]]
+
+
+def prompt_version(prompts: Sequence[str]) -> str:
+    """Return a fingerprint of the prompts, so that no change of any of them goes unnoticed.
+
+    For a single prompt it is the fingerprint of its text.
+    """
+    return hashlib.sha256("\0".join(prompts).encode("utf-8")).hexdigest()[:12]
 
 
 def user_message(inputs: WeeklyInputs, portfolio_state: str) -> str:
