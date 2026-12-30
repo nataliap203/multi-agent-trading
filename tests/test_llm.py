@@ -108,7 +108,7 @@ def test_stops_after_the_second_invalid_answer(
 
 
 REPORT = '{"signal": "SELL", "reason": "Downtrend.", "evidence": ["RSI = 32"]}'
-TOO_MUCH_EVIDENCE = '{"signal": "SELL", "reason": "x", "evidence": ["a", "b", "c", "d", "e", "f"]}'
+NO_REASON = '{"signal": "SELL", "reason": "", "evidence": []}'
 
 
 def test_ask_structured_returns_the_parsed_answer_in_the_requested_format(
@@ -125,7 +125,7 @@ def test_ask_structured_returns_the_parsed_answer_in_the_requested_format(
 
 
 def test_ask_structured_asks_once_more_and_counts_both_attempts(llm: ChatAnthropic, client: MagicMock) -> None:
-    create = answer_with(client, reply(TOO_MUCH_EVIDENCE, 1000, 100), reply(REPORT, 1000, 150))
+    create = answer_with(client, reply(NO_REASON, 1000, 100), reply(REPORT, 1000, 150))
 
     answer = ask_structured(llm, AnalystReport, "SYSTEM", "USER")
 
@@ -134,7 +134,7 @@ def test_ask_structured_asks_once_more_and_counts_both_attempts(llm: ChatAnthrop
 
 
 def test_ask_structured_stops_after_the_second_invalid_answer(llm: ChatAnthropic, client: MagicMock) -> None:
-    bad = reply(TOO_MUCH_EVIDENCE)
+    bad = reply(NO_REASON)
     create = answer_with(client, bad, bad, reply(REPORT))
     with pytest.raises(InvalidAnswerError, match="no valid AnalystReport after 2 attempts"):
         ask_structured(llm, AnalystReport, "SYSTEM", "USER")

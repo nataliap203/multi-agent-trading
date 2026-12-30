@@ -60,6 +60,15 @@ class AgentUse:
 
 
 @dataclass(frozen=True)
+class Discussion:
+    """The conversation behind one decision, with the position before and after it."""
+
+    held_before: bool  # whether the company had shares
+    held_after: bool
+    statements: list[dict]
+
+
+@dataclass(frozen=True)
 class Run:
     """What one results file says over the whole test period."""
 
@@ -75,7 +84,7 @@ class Run:
     input_hashes: dict[Key, str]
     settings: tuple[str | None, str | None, str | None]  # model, effort, prompt version
     agents: dict[str, AgentUse]  # empty for a variant without a model
-    discussions: list[tuple[str, list[dict]]]  # final decision and statements; only with a team
+    discussions: list[Discussion]  # only with a team
 
 
 def agent_use(rows: list[dict]) -> dict[str, AgentUse]:
@@ -97,6 +106,20 @@ def agent_use(rows: list[dict]) -> dict[str, AgentUse]:
             seconds=sum(seconds) if len(seconds) == len(answers) else None,
         )
     return uses
+
+
+def team_discussions(records: dict[Key, dict]) -> list[Discussion]:
+    """Return the conversations of a team, each with the position it started from."""
+    held = dict.fromkeys(COMPANIES, False)  # every company starts with cash only
+    discussions = []
+    for _, ticker in sorted(records):  # by date, so `held` is the position of the week before
+        record = records[_, ticker]
+        statements = record.get("conversation", [])
+        holds = record["shares"] > 0
+        if set(TEAM) <= {statement["agent"] for statement in statements}:
+            discussions.append(Discussion(held[ticker], holds, statements))
+        held[ticker] = holds
+    return discussions
 
 
 def read_run(path: Path, prices_dir: Path = PRICES_DIR) -> Run:
@@ -141,11 +164,7 @@ def read_run(path: Path, prices_dir: Path = PRICES_DIR) -> Run:
         input_hashes={key: row["input_hash"] for key, row in records.items()},
         settings=(rows[0]["model"], rows[0]["effort"], rows[0]["prompt_version"]),
         agents=agent_use(rows),
-        discussions=[
-            (row["decision"], row["conversation"])
-            for row in rows
-            if set(TEAM) <= {statement["agent"] for statement in row.get("conversation", [])}
-        ],
+        discussions=team_discussions(records),
     )
 
 
@@ -236,16 +255,35 @@ def company_table(runs: dict[str, list[Run]]) -> Table:
     return [header, *rows, total]
 
 
+def agent_seconds(run: Run) -> float | None:
+    """Mean time of a decision as the sum of the times of its agents."""
+    times = [use.seconds for use in run.agents.values() if use.seconds is not None]
+    return sum(times) / len(run.decisions) if len(times) == len(run.agents) else None
+
+
 def cost_table(runs: dict[str, list[Run]]) -> Table:
-    """Model use of one whole run, as the mean of the runs."""
-    header = ["Variant", "Runs", "Input tokens", "Output tokens", "Cost (USD)", "Mean decision time (s)"]
+    """Model use of one whole run, as the mean of the runs.
+
+    The wall clock time is what a decision takes; agents that work at the same
+    time make it shorter than the sum of their times, which measures the work.
+    """
+    header = [
+        "Variant",
+        "Runs",
+        "Input tokens",
+        "Output tokens",
+        "Cost (USD)",
+        "Mean decision time, wall clock (s)",
+        "Mean decision time, sum of agents (s)",
+    ]
     rows = []
     for name, variant in runs.items():
         if not variant[0].agents:
-            rows.append([LABELS[name], str(len(variant)), *[NOT_APPLICABLE] * 4])
+            rows.append([LABELS[name], str(len(variant)), *[NOT_APPLICABLE] * 5])
             continue
         input_tokens = mean(run.input_tokens for run in variant)
         output_tokens = mean(run.output_tokens for run in variant)
+        work = [seconds for run in variant if (seconds := agent_seconds(run)) is not None]
         rows.append(
             [
                 LABELS[name],
@@ -254,6 +292,7 @@ def cost_table(runs: dict[str, list[Run]]) -> Table:
                 f"{output_tokens:.0f}",
                 f"{cost_usd(input_tokens, output_tokens):.4f}",
                 f"{mean(run.mean_seconds for run in variant):.2f}",
+                f"{mean(work):.2f}" if len(work) == len(variant) else "n/a",
             ]
         )
     return [header, *rows]
@@ -355,34 +394,47 @@ def agreement_table(runs: dict[str, list[Run]]) -> Table:
     return [header, *rows]
 
 
-def process_measures(run: Run) -> dict[str, float | None]:
-    """How the team of one run worked. A share is None if there was no case to take it of."""
+def called_for(signal: str, held_before: bool) -> bool:
+    """The position a signal calls for: shares after BUY, none after SELL, no change after HOLD."""
+    return {"BUY": True, "SELL": False, "HOLD": held_before}[signal]
+
+
+def process_measures(discussions: list[Discussion], second_round_possible: bool) -> dict[str, float | None]:
+    """How the team of one run worked. A share is None if there was no case to take it of.
+
+    The manager is compared with the analysts by positions, not by the names of
+    the actions: with shares already held, HOLD follows a BUY signal.
+    """
     disagree_first, disagree_last, asked, differs_from_both = [], [], [], []
     changed: dict[str, list[bool]] = {analyst: [] for analyst in ANALYSTS}
     changed_any: list[bool] = []
     agreed: list[bool] = []  # per decision with agreeing analysts: did the manager differ?
-    disputed: list[tuple[bool, bool]] = []  # otherwise: did the manager take the technical or the news signal?
+    disputed: list[tuple[bool, bool]] = []  # otherwise: did the manager follow the technical or the news signal?
 
-    for decision, statements in run.discussions:
-        said = {(statement["agent"], statement["round"]): statement["content"] for statement in statements}
+    for discussion in discussions:
+        said = {(statement["agent"], statement["round"]): statement["content"] for statement in discussion.statements}
         rounds = max(round_number for agent, round_number in said if agent in ANALYSTS)
         first = [said[analyst, 1]["signal"] for analyst in ANALYSTS]
         technical, news = last = [said[analyst, rounds]["signal"] for analyst in ANALYSTS]
+        follows_technical, follows_news = (
+            discussion.held_after == called_for(signal, discussion.held_before) for signal in last
+        )
 
         disagree_first.append(first[0] != first[1])
         disagree_last.append(technical != news)
         # Only the first review decides about a second round.
-        asked.append(said["critic", 1]["needs_another_round"])
-        differs_from_both.append(decision not in last)
+        if second_round_possible:
+            asked.append(said["critic", 1]["needs_another_round"])
+        differs_from_both.append(not (follows_technical or follows_news))
         if rounds > 1:
             moved = [before != after for before, after in zip(first, last, strict=True)]
             for analyst, change in zip(ANALYSTS, moved, strict=True):
                 changed[analyst].append(change)
             changed_any.append(any(moved))
         if technical == news:
-            agreed.append(decision != technical)
+            agreed.append(not follows_technical)
         else:
-            disputed.append((decision == technical, decision == news))
+            disputed.append((follows_technical, follows_news))
 
     def share(cases: list[bool]) -> float | None:
         return mean(cases) if cases else None
@@ -399,16 +451,19 @@ def process_measures(run: Run) -> dict[str, float | None]:
         "Analysts agree (number)": len(agreed),
         "Agreeing analysts: manager decides otherwise": share(agreed),
         "Analysts disagree (number)": len(disputed),
-        "Disagreeing analysts: manager follows technical": share([took for took, _ in disputed]),
-        "Disagreeing analysts: manager follows news": share([took for _, took in disputed]),
-        "Disagreeing analysts: manager follows neither": share([not (a or b) for a, b in disputed]),
+        "Disagreeing analysts: manager follows technical only": share([t and not n for t, n in disputed]),
+        "Disagreeing analysts: manager follows news only": share([n and not t for t, n in disputed]),
+        # Possible because e.g. BUY and HOLD call for the same position when shares are held.
+        "Disagreeing analysts: manager follows both": share([t and n for t, n in disputed]),
+        "Disagreeing analysts: manager follows neither": share([not (t or n) for t, n in disputed]),
     }
 
 
 def process_table(runs: dict[str, list[Run]]) -> Table:
     """Process measures of the variants with a team: the mean of the runs, with minimum and maximum."""
     measures = {
-        name: [process_measures(run) for run in variant]
+        # The parallel strategy ignores the critic's wish for another round.
+        name: [process_measures(run.discussions, name != "parallel") for run in variant]
         for name, variant in runs.items()
         if all(run.discussions for run in variant)
     }

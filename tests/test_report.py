@@ -127,9 +127,11 @@ def test_cost_is_given_per_variant_and_per_agent(data: Path, results: Path) -> N
 
     decisions = len(results_path("parallel", 1, results).read_text().splitlines())
     cost = table(results, "cost")
-    assert cost["Buy and hold"] == ["1", "–", "–", "–", "–"]
+    assert cost["Buy and hold"] == ["1", "–", "–", "–", "–", "–"]
     assert cost["Parallel"][1:3] == [str(10 * decisions), str(5 * decisions)]
-    assert cost["Parallel"][4] == "1.00"
+    # Wall clock time and the sum of the agents' times differ when agents work at the same time.
+    assert cost["Parallel"][4:] == ["1.00", "2.50"]
+    assert cost["Single agent"][4:] == ["1.00", "1.00"]
 
     agents = {(row[0], row[1]): row[2:] for row in read_csv(results / "report" / "agents.csv")}
     assert agents["Single agent", "single_agent"][:3] == [str(decisions), str(10 * decisions), str(5 * decisions)]
@@ -148,6 +150,7 @@ def test_time_per_agent_is_unknown_in_records_without_it(data: Path, results: Pa
 
     rows = read_csv(results / "report" / "agents.csv")
     assert [row[-1] for row in rows if row[:2] == ["Group chat", "critic"]] == ["n/a"]
+    assert table(results, "cost")["Group chat"][-1] == "n/a"
 
 
 def test_repeatability_and_agreement(data: Path, results: Path) -> None:
@@ -182,22 +185,40 @@ def discussion(technical: str, news: str, manager: str, second: tuple[str, str] 
     return Action(manager), tuple(statements)
 
 
-def test_process_measures(data: Path, results: Path) -> None:
-    by_ticker = {
-        "AAPL": discussion("BUY", "BUY", "HOLD"),  # agreed, the manager decides otherwise
-        "JPM": discussion("HOLD", "HOLD", "HOLD"),  # agreed, the manager follows
-        "DHI": discussion("BUY", "SELL", "BUY"),  # the manager follows the technical analyst
-        "XOM": discussion("BUY", "SELL", "HOLD"),  # the manager follows neither
-        "JNJ": discussion("BUY", "HOLD", "HOLD", second=("HOLD", "HOLD")),
-    }
+def save_team(data: Path, path: Path, answers: dict) -> int:
+    """Save a run of a team; `answers` gives the discussion per ticker and whether it is the first week.
+
+    Returns the number of weeks.
+    """
 
     def team(inputs, state: str) -> ModelAnswer:
-        action, statements = by_ticker[inputs.ticker]
+        action, statements = answers[inputs.ticker](inputs.decision_date.isoformat() == "2026-07-06")
         return model(lambda _: action, statements)(inputs, state)
 
-    path = results_path("group_chat", 1, results)
     run_backtest(team, path, prices_dir=data, news_dir=data)
-    weeks = len(path.read_text().splitlines()) // len(COMPANIES)
+    return len(path.read_text().splitlines()) // len(COMPANIES)
+
+
+def buys_once(technical: str, news: str):
+    """A manager that buys in the first week and holds the shares afterwards."""
+    return lambda first: discussion(technical, news, "BUY" if first else "HOLD")
+
+
+def every_week(technical: str, news: str, manager: str, second: tuple[str, str] | None = None):
+    return lambda first: discussion(technical, news, manager, second)
+
+
+ANSWERS_BY_TICKER = {
+    "AAPL": buys_once("BUY", "BUY"),  # holding the shares follows the signal BUY in every week
+    "JPM": buys_once("HOLD", "HOLD"),  # buying goes against HOLD in the first week only
+    "DHI": buys_once("BUY", "SELL"),  # follows the technical analyst
+    "XOM": every_week("BUY", "SELL", "HOLD"),  # never holds shares, so follows the news analyst
+    "JNJ": every_week("BUY", "HOLD", "HOLD", second=("HOLD", "HOLD")),
+}
+
+
+def test_process_measures(data: Path, results: Path) -> None:
+    weeks = save_team(data, results_path("group_chat", 1, results), ANSWERS_BY_TICKER)
 
     make_report(data, results)
 
@@ -212,14 +233,53 @@ def test_process_measures(data: Path, results: Path) -> None:
         "Signal changed in the second round: technical analyst": "100.0%",
         "Signal changed in the second round: news analyst": "0.0%",
         "Signal changed in the second round: at least one analyst": "100.0%",
-        "Manager differs from both analysts": "40.0%",
+        "Manager differs from both analysts": f"{1 / (5 * weeks):.1%}",
         "Analysts agree (number)": str(3 * weeks),
-        "Agreeing analysts: manager decides otherwise": "33.3%",
+        "Agreeing analysts: manager decides otherwise": f"{1 / (3 * weeks):.1%}",
         "Analysts disagree (number)": str(2 * weeks),
-        "Disagreeing analysts: manager follows technical": "50.0%",
-        "Disagreeing analysts: manager follows news": "0.0%",
-        "Disagreeing analysts: manager follows neither": "50.0%",
+        "Disagreeing analysts: manager follows technical only": "50.0%",
+        "Disagreeing analysts: manager follows news only": "50.0%",
+        "Disagreeing analysts: manager follows both": "0.0%",
+        "Disagreeing analysts: manager follows neither": "0.0%",
     }
+
+
+def test_the_wish_for_a_round_is_not_measured_in_the_parallel_strategy(data: Path, results: Path) -> None:
+    for run in (1, 2, 3):
+        results_path("parallel", run, results).unlink()
+    save_team(data, results_path("parallel", 1, results), ANSWERS_BY_TICKER)
+
+    make_report(data, results)
+
+    process = table(results, "process")
+    assert process["Measure"] == ["Parallel"]
+    assert process["Critic asks for a second round"] == ["n/a"]
+
+
+@pytest.mark.parametrize(
+    ("held_before", "held_after", "signal", "follows"),
+    [
+        (False, True, "BUY", True),
+        (True, True, "BUY", True),  # HOLD with shares already held
+        (False, False, "BUY", False),
+        (True, False, "SELL", True),
+        (False, False, "SELL", True),  # HOLD without shares
+        (True, True, "SELL", False),
+        (True, True, "HOLD", True),
+        (False, False, "HOLD", True),
+        (False, True, "HOLD", False),
+        (True, False, "HOLD", False),
+    ],
+)
+def test_the_manager_follows_a_signal_by_position(
+    held_before: bool, held_after: bool, signal: str, follows: bool
+) -> None:
+    _, statements = discussion(signal, signal, "HOLD")
+    saved = [{"agent": s.agent, "round": s.round, "content": s.content} for s in statements]
+
+    measures = report.process_measures([report.Discussion(held_before, held_after, saved)], True)
+
+    assert measures["Agreeing analysts: manager decides otherwise"] == (not follows)
 
 
 def test_says_how_many_runs_are_missing(data: Path, results: Path, capsys) -> None:

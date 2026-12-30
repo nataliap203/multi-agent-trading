@@ -4,7 +4,9 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+MAX_EVIDENCE = 5
 
 
 class Action(StrEnum):
@@ -30,7 +32,13 @@ class AnalystReport(BaseModel):
 
     signal: Action = Field(description="BUY, HOLD or SELL.")
     reason: str = Field(min_length=1, description="The reasons for the signal.")
-    evidence: list[str] = Field(max_length=5, description="Up to 5 key facts from the data on which the signal rests.")
+    evidence: list[str] = Field(description="Up to 5 key facts from the data on which the signal rests.")
+
+    # The API does not enforce a length limit, so a sixth item must not stop a run: it is dropped.
+    @field_validator("evidence")
+    @classmethod
+    def keep_five(cls, evidence: list[str]) -> list[str]:
+        return evidence[:MAX_EVIDENCE]
 
 
 class CriticReview(BaseModel):
