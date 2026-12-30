@@ -44,12 +44,21 @@ def test_accepts_an_analyst_report() -> None:
     assert AnalystReport.model_validate({**REPORT, "evidence": []}).evidence == []
 
 
+def test_keeps_the_first_five_pieces_of_evidence_instead_of_rejecting_the_report() -> None:
+    report = AnalystReport.model_validate({**REPORT, "evidence": ["a", "b", "c", "d", "e", "f", "g"]})
+
+    assert report.evidence == ["a", "b", "c", "d", "e"]
+    # No limit that the API would only mention, and the model is still told to give up to five.
+    evidence = AnalystReport.model_json_schema()["properties"]["evidence"]
+    assert "maxItems" not in evidence
+    assert "Up to 5" in evidence["description"]
+
+
 @pytest.mark.parametrize(
     "answer",
     [
         {**REPORT, "signal": "WAIT"},
         {**REPORT, "reason": ""},
-        {**REPORT, "evidence": ["a", "b", "c", "d", "e", "f"]},
         {"signal": "SELL", "reason": "x"},
         {**REPORT, "confidence": 0.9},
     ],
