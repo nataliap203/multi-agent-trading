@@ -1,0 +1,10 @@
+Variant,Agent,Answers,Input tokens,Output tokens,Cost (USD),Share of cost,Mean time per answer (s)
+Single agent,single_agent,115,319875,26868,0.0454,100%,2.10
+Parallel,news_analyst,115,244406,39351,0.0441,29%,1.98
+Parallel,technical_analyst,115,135723,35788,0.0315,21%,1.79
+Parallel,critic,115,187711,40954,0.0392,26%,2.37
+Parallel,manager,115,264114,22958,0.0379,25%,1.84
+Group chat,technical_analyst,212,392256,69052,0.0738,23%,1.81
+Group chat,news_analyst,212,668099,76643,0.1051,33%,2.06
+Group chat,critic,212,490146,73600,0.0858,27%,2.22
+Group chat,manager,115,387787,22313,0.0499,16%,1.62
