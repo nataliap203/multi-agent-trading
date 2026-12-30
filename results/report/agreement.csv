@@ -1,0 +1,7 @@
+Compared,Run pairs,"Pairwise, all weeks","Pairwise, first week","In all runs, all weeks","In all runs, first week"
+Single agent (between its runs),3,95.9%,86.7%,93.9%,80.0%
+Parallel (between its runs),3,94.8%,86.7%,92.2%,80.0%
+Group chat (between its runs),3,91.9%,73.3%,87.8%,60.0%
+Single agent vs Parallel,9,85.5%,60.0%,–,–
+Single agent vs Group chat,9,84.1%,46.7%,–,–
+Parallel vs Group chat,9,91.2%,77.8%,–,–

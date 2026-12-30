@@ -1,0 +1,5 @@
+Variant,Runs,Input tokens,Output tokens,Cost (USD),"Mean decision time, wall clock (s)","Mean decision time, sum of agents (s)"
+Buy and hold,1,–,–,–,–,–
+Single agent,3,319875,26868,0.0454,2.10,2.10
+Parallel,3,831953,139051,0.1527,6.22,7.98
+Group chat,3,1938287,241608,0.3146,12.85,12.83
